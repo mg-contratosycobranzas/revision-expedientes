@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.01-1",
-  "notas": "Modo instantáneo: el paquete continúa donde quedó cuando Google está lento",
+  "version": "2026.12.01-2",
+  "notas": "SBS: columna INTERNO (no comercial) en la ficha",
   "archivos": [
     "Ruta",
     "Comisiones",
@@ -14,7 +14,8 @@
     "Avisos",
     "Rapido",
     "Paquete",
-    "Registro"
+    "Registro",
+    "Interno"
   ],
   "sha256": {
     "Ruta": "da3a8e6a0cb2692ea12031e285aee5c4fc8447f8fa5d0b684dbe44d333df8ec6",
@@ -29,7 +30,8 @@
     "Avisos": "95c43b288b70f15c98f27f82a0eded766ac536a547e0dde1f3a3d120fdf19747",
     "Rapido": "50c82e0b65202c37c3b42c892c9b190be2faa02cd19f8158df8405c474403607",
     "Paquete": "d8296c2fe12870df711d9a7884ea4f9dfe4c177481658bc96aca594b1d6a8239",
-    "Registro": "d70375b0134b3bc2721d551c3d0058b5bc283e5e16887a8a845366eaaf840b44"
+    "Registro": "d70375b0134b3bc2721d551c3d0058b5bc283e5e16887a8a845366eaaf840b44",
+    "Interno": "7568ee7919b7dbc952ecc81cccd6b7b84a7b4adfa964c1289a982a1828055e6d"
   },
-  "firma": "96975b223cce131d2faf45c03249496e55736ab68673c10289320a1943446ab6"
+  "firma": "345cfbe27034ca3beb14be1f8a75acfd3e0e1d4c31ad90d549e444cd9fa5309a"
 }
