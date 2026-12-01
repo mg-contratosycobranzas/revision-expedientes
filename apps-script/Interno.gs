@@ -47,8 +47,15 @@ function sbsInternoGuardar(token, id, texto) {
     const antes = String(cel.getDisplayValue() || '').trim();
     if (antes === nv) return { cambio: false, valor: nv };
     cel.setValue(/^[=+\-@]/.test(nv) ? "'" + nv : nv);
-    log_(u.nombre, 'SBS_INTERNO', String(id).trim() + ' · ' + (antes || '(vacío)') + ' → ' + (nv || '(vacío)'));
+    intLog_(u, id, 'antes', antes); intLog_(u, id, 'ahora', nv);
     try { tocarDatos_(); } catch (e) {}
     return { cambio: true, valor: nv };
   } finally { lock.releaseLock(); }
+}
+/** LOG_WEB guarda hasta 300 caracteres por fila (log_): el valor anterior y el nuevo van en filas separadas y,
+ *  si alguno es más largo, se reparte en partes numeradas (1/2, 2/2) para que no se pierda nada. */
+function intLog_(u, id, etq, txt) {
+  const pre = String(id).trim() + ' · ' + etq + ': ', t = String(txt || '') || '(vacío)', max = 300 - pre.length - 8, partes = [];
+  for (let i = 0; i < t.length; i += max) partes.push(t.slice(i, i + max));
+  partes.forEach((p, i) => log_(u.nombre, 'SBS_INTERNO', pre + (partes.length > 1 ? '(' + (i + 1) + '/' + partes.length + ') ' : '') + p));
 }
