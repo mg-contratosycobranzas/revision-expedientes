@@ -402,7 +402,7 @@ function campana(){const b=$('#bBell');if(!U||!can('ver')){b.classList.add('hide
  if(SALES.includes(U.rol)){b.classList.remove('hide');if(DATA.length)novedades();const pc=()=>{const n=misAv().urg;$('#bellN').textContent=n;$('#bellN').classList.toggle('hide',!n)};pc();cargaCOMP(()=>{pc();if(!$('#tInicio').classList.contains('hide'))pintarInicio()});return}
  b.classList.remove('hide');b.classList.remove('hide');const pinta=()=>{const n=nAvisos();$('#bellN').textContent=n;$('#bellN').classList.toggle('hide',!n)};pinta();
  if(can('revisar')&&Date.now()-HABT>180000){HABT=Date.now();call('habPendientes',T).then(l=>{HABP=l||[];pinta()}).catch(()=>{})}
- if(can('accesos')&&Date.now()-COMAVT>180000){COMAVT=Date.now();call('comAvisos',T).then(r=>{COMAV=r;pinta()}).catch(()=>{COMAV=null})}}
+ /* 🔔 los avisos de comisiones (aprobación de Gerencia, pagadas sin firma, escrituras por pagar) se retiraron de la campana: se ven en 💰 Comisiones */}
 function bandejaUI(sel){const m=$('#mod'),s=$('#sheet');m.classList.add('on');const mia=U.area&&U.area!=='TODO'?U.area:'';
  if(!sel){try{sel=localStorage.getItem('mgBand')||''}catch(e){}sel=sel||mia||'TODAS'}try{localStorage.setItem('mgBand',sel)}catch(e){}
  const de=a=>DATA.filter(x=>x.estado==='SUBSANADO'&&(a==='TODAS'||!x.sub||!x.sub.area||x.sub.area.toUpperCase().includes(a))),ah=Date.now();
