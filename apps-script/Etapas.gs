@@ -16,13 +16,13 @@ try {
 
 const ETA_DEF = { activo: false, etapas: { E: true, R: true, P: true, S: true, X: true, V: true, G: true }, ven: true, jef: true, ger: true, con: true, extra: 'cjibaja@grupomg.pe' };
 const ETA_INFO = {
-  E: { n: 'Entrega de files (Comercial)', hecho: 'Terminó el plazo para que Comercial entregue los files del cierre.', ven: 'Si te falta entregar algún file, entrégalo hoy mismo a Contratos y avísanos por correo y/o WhatsApp.' },
-  R: { n: 'Revisión de files (Contratos)', hecho: 'Contratos terminó de revisar los files del cierre.', ven: 'Muy pronto verás en el portal las observaciones de tus ventas.' },
-  P: { n: 'Contratos presenta revisión', hecho: 'Contratos presentó la revisión: las observaciones de cada venta ya están en el portal.', ven: 'Revisa tus observaciones en el portal y empieza a subsanar: ¡mientras antes, mejor!' },
-  S: { n: 'Comercial subsana', hecho: 'Terminaron los días para subsanar las observaciones.', ven: 'Si te queda algo por subsanar, súbelo por el portal antes del cierre de “Comercial presenta subsanados”.' },
-  X: { n: 'Comercial presenta subsanados', hecho: 'Venció el plazo para presentar subsanados.', ven: 'Lo que sigue observado quedó fuera de plazo: subsánalo lo antes posible y pide habilitación desde el expediente en el portal.' },
-  V: { n: 'Verificación de subsanaciones', hecho: 'Contratos terminó de verificar las subsanaciones.', ven: 'Revisa en el portal si alguna venta sigue observada y subsánala lo antes posible.' },
-  G: { n: 'Presentación a gerencia', hecho: 'Se presentó a gerencia el resultado final del cierre.', ven: 'Gracias por tu esfuerzo en este cierre. ¡Vamos por el siguiente! 🚀' }
+  E: { n: 'Entrega de files (Comercial)', ven: '¡Gracias por tu esfuerzo en este cierre! 🙌 Si te falta entregar algún file, entrégalo hoy a Contratos y avísanos por correo o WhatsApp: así tu venta entra a revisión sin demoras.', equipo: 'Cerró la entrega de files. Así va cada equipo:' },
+  R: { n: 'Revisión de files (Contratos)', ven: 'Contratos ya revisó los files. 🔎 Muy pronto verás tus observaciones en el portal: ¡atento para subsanar rápido!', equipo: 'Contratos terminó de revisar los files. Así va cada equipo:' },
+  P: { n: 'Contratos presenta revisión', ven: '¡Ya puedes ver tus observaciones en el portal! 📋 Mientras antes subsanes, antes queda lista tu venta. ¡Tú puedes!', equipo: 'Contratos presentó la revisión. Así quedó cada equipo:' },
+  S: { n: 'Comercial subsana', ven: '¡Último empujón! 💪 Si algo te falta, súbelo por el portal y avísanos por correo o WhatsApp antes del cierre de «Comercial presenta subsanados».', equipo: 'Terminaron los días para subsanar. Así va cada equipo:' },
+  X: { n: 'Comercial presenta subsanados', ven: 'Se cerró el plazo para presentar subsanados. ⏰ Si algo quedó pendiente, ¡aún se puede regularizar!: súbelo lo antes posible por el portal y pide habilitación desde el expediente.', equipo: 'Venció el plazo para presentar subsanados. Así quedó cada equipo:' },
+  V: { n: 'Verificación de subsanaciones', ven: 'Contratos verificó tus subsanaciones. ✅ Si alguna venta sigue observada, ciérrala hoy y deja tu cierre al 100%.', equipo: 'Contratos terminó de verificar las subsanaciones. Así quedó cada equipo:' },
+  G: { n: 'Presentación a gerencia', ven: '¡Gracias por tu trabajo en este cierre! 🎉 Cada venta completa suma para ti y para todo el equipo. ¡Vamos con todo por el siguiente! 🚀', equipo: 'Se presentó el resultado del cierre a gerencia. Así cerró cada equipo:' }
 };
 const ETA_ORDEN = ['E', 'R', 'P', 'S', 'X', 'V', 'G'];
 function etaCod_(t) { t = norm_(t); return /FERIADO/.test(t) ? 'F' : /ENTREGA/.test(t) ? 'E' : /REVISION DE FILES/.test(t) ? 'R' : /CONTRATOS PRESENTA/.test(t) ? 'P' : /PRESENTA SUBSANADOS/.test(t) ? 'X' : /SUBSANA/.test(t) && !/VERIFICACION/.test(t) ? 'S' : /VERIFICACION/.test(t) ? 'V' : /GERENCIA/.test(t) ? 'G' : ''; }
@@ -55,14 +55,14 @@ function etaSigue_(cal, e) {
 
 /* ---------- correos ---------- */
 const etaCuenta_ = l => { const c = k => l.filter(x => norm_(x.estado) === k).length; return { n: l.length, ok: c('COMPLETO'), obs: c('OBSERVADO'), sub: c('SUBSANADO'), pen: c('PENDIENTE') }; };
-const etaChips_ = l => { const k = etaCuenta_(l); return '<p style="font-size:14px">' + k.n + ' venta' + (k.n === 1 ? '' : 's') + ' del cierre: 🟢 <b>' + k.ok + '</b> completas · 🔴 <b>' + k.obs + '</b> observadas · 🟠 <b>' + k.sub + '</b> subsanadas en revisión · 🟡 <b>' + k.pen + '</b> por revisar</p>'; };
-function etaCuadro_(ob) {
-  const jefes = {}; ob.forEach(x => ((jefes[x.jefe || '—'] = jefes[x.jefe || '—'] || {})[x.vendedor || '—'] = (jefes[x.jefe || '—'][x.vendedor || '—'] || [])).push(x));
-  const td = 'padding:5px 6px;border:1px solid #D9DEE8;text-align:center';
-  return '<table style="border-collapse:collapse;width:100%;margin-top:6px"><tr style="background:#0C1A3D;color:#fff"><th style="padding:6px;text-align:left">Jefe · vendedor</th><th style="padding:6px">Con obs.</th><th style="padding:6px">🔴 Por subsanar</th><th style="padding:6px">Vencidas</th></tr>'
-    + Object.keys(jefes).sort().map(j => { const t = [].concat.apply([], Object.keys(jefes[j]).map(v => jefes[j][v]));
-      return '<tr style="background:#F4F6FA"><td style="padding:6px;border:1px solid #D9DEE8"><b>' + aviEsc_(String(j).toUpperCase()) + '</b></td><td style="' + td + '"><b>' + t.length + '</b></td><td style="' + td + '"><b>' + t.filter(x => x.pend.length).length + '</b></td><td style="' + td + '"><b>' + t.filter(x => x.dias != null && x.dias < 0).length + '</b></td></tr>'
-        + Object.keys(jefes[j]).sort().map(v => { const a = jefes[j][v]; return '<tr><td style="padding:4px 6px 4px 18px;border:1px solid #D9DEE8">' + aviEsc_(v) + '</td><td style="' + td + '">' + a.length + '</td><td style="' + td + '">' + a.filter(x => x.pend.length).length + '</td><td style="' + td + ';color:#B42318">' + (a.filter(x => x.dias != null && x.dias < 0).length || '') + '</td></tr>'; }).join(''); }).join('') + '</table>';
+function etaCuadro_(L) {
+  const m = {}; L.forEach(x => { if (x.jefe && !/vigencia/i.test(x.jefe)) (m[x.jefe] = m[x.jefe] || []).push(x); });
+  const t = Object.keys(m).map(j => { const a = m[j], ok = a.filter(x => norm_(x.estado) === 'COMPLETO').length; return { j: j, n: a.length, ok: ok, pc: a.length ? Math.round(ok / a.length * 100) : 0, ps: a.filter(x => x.pend.length).length }; }).sort((a, b) => b.pc - a.pc || b.n - a.n);
+  if (!t.length) return '';
+  const td = 'padding:7px 8px;border-bottom:1px solid #E3E7EE';
+  return (t[0].pc ? '<p style="font-size:15px">🏆 <b>Mejor avance: Equipo ' + aviEsc_(aviCap_(t[0].j)) + '</b> con ' + t[0].pc + '% de ventas completas. ¡Felicitaciones!</p>' : '')
+    + '<table style="border-collapse:collapse;width:100%;max-width:620px"><tr style="background:#0C1A3D;color:#fff"><th style="padding:7px 8px;text-align:left">Equipo</th><th style="padding:7px 8px">Avance</th><th style="padding:7px 8px">Completas</th><th style="padding:7px 8px">Por subsanar</th></tr>'
+    + t.map(x => '<tr><td style="' + td + '"><b>' + aviEsc_(aviCap_(x.j)) + '</b></td><td style="' + td + ';text-align:center;color:' + (x.pc >= 70 ? '#1E8E3E' : x.pc >= 40 ? '#B54708' : '#B42318') + '"><b>' + x.pc + '%</b></td><td style="' + td + ';text-align:center">' + x.ok + '/' + x.n + '</td><td style="' + td + ';text-align:center">' + (x.ps || '✓') + '</td></tr>').join('') + '</table>';
 }
 /** Un correo de etapa para un público. L = ventas del cierre que le tocan. */
 function etaCorreo_(cfgA, cal, e, pub, nombre, L) {
@@ -71,21 +71,23 @@ function etaCorreo_(cfgA, cal, e, pub, nombre, L) {
   const banda = '<table role="presentation" style="width:100%;max-width:760px;border-collapse:collapse;margin:0 0 12px"><tr><td style="background:#0C1A3D;color:#fff;border-radius:10px;padding:14px 16px;font-family:Arial,sans-serif">'
     + '<div style="font-size:12px;opacity:.8">📅 Calendario de revisiones · Cierre ' + aviEsc_(cierre) + '</div><div style="font-size:18px;font-weight:bold;margin-top:4px">🏁 Terminó: ' + aviEsc_(inf.n) + '</div>'
     + '<div style="font-size:13px;margin-top:4px;opacity:.9">' + aviEsc_(etaFecha_(e.fin)) + '</div></td></tr></table>';
-  const sig = etaSigue_(cal, e);
+  const sig = etaSigue_(cal, e), persona = pub === 'VEN' || pub === 'JEFE', pend = ob.filter(x => x.pend.length);
+  const feliz = L.length && !pend.length && ETA_ORDEN.indexOf(e.cod) >= 2 ? '<p style="background:#E9F7EE;border-radius:8px;padding:10px 12px;font-size:15px">🎉 <b>¡Felicitaciones!</b> ' + (pub === 'VEN' ? 'No tienes observaciones pendientes en este cierre.' : pub === 'JEFE' ? 'Tu equipo no tiene observaciones pendientes en este cierre.' : 'No hay observaciones pendientes en este cierre.') + ' ¡Excelente trabajo! 👏</p>' : '';
   const html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1F2937;max-width:820px">' + banda
-    + '<p>Hola ' + saludo + ',</p><p>' + aviEsc_(inf.hecho) + (pub === 'VEN' || pub === 'JEFE' ? ' ' + aviEsc_(inf.ven) : '') + '</p>'
+    + '<p>Hola ' + saludo + ',</p><p style="font-size:15px">' + aviEsc_(persona ? inf.ven : inf.equipo.replace(/ Así .*$/, '')) + '</p>'
     + (sig ? '<p style="background:#EEF3FF;border-radius:8px;padding:10px 12px">' + sig + '</p>' : '')
-    + (['P', 'S', 'X', 'V'].indexOf(e.cod) >= 0 && ob.length ? resMotiva_(ob, pub === 'CON' ? 'GER' : pub, cfgA) : '')
-    + (L.length ? aviTarjeta_(nombre, e.cierre, L, tit || undefined) + etaChips_(L) : '<p>No hay ventas de este cierre.</p>')
-    + (ob.length ? (pub === 'VEN' || pub === 'JEFE' ? '<h3 style="margin:14px 0 6px">Ventas con observaciones (' + ob.length + ')</h3>' + resTabla_(ob) : '<h3 style="margin:14px 0 6px">Observaciones por jefe y vendedor</h3>' + etaCuadro_(ob)) : (L.length && ETA_ORDEN.indexOf(e.cod) >= 2 ? '<p>🎉 No hay observaciones pendientes en este cierre.</p>' : ''))
-    + (L.length ? '<p>📎 Adjuntos: <b>Excel</b> con las ventas del cierre ' + aviEsc_(cierre) + (ob.length ? ' y <b>PDF</b> con el detalle de cada observación' : '') + '.</p>' : '') + resPie_(cfgA);
+    + feliz + (['P', 'S', 'X', 'V'].indexOf(e.cod) >= 0 && pend.length ? resMotiva_(ob, pub === 'CON' ? 'GER' : pub, cfgA) : '')
+    + (L.length ? aviTarjeta_(nombre, e.cierre, L, tit || undefined) : '<p>No hay ventas de este cierre.</p>')
+    + (persona ? (ob.length ? '<h3 style="margin:14px 0 6px">' + (pub === 'VEN' ? 'Tus ventas por subsanar' : 'Ventas de tu equipo por subsanar') + ' (' + ob.length + ')</h3>' + resTabla_(ob) : '')
+      : '<h3 style="margin:14px 0 6px">' + aviEsc_(inf.equipo.replace(/^.*?\. /, '')) + '</h3>' + etaCuadro_(L))
+    + (L.length ? '<p style="color:#475467">📎 Todo el detalle está en los adjuntos: <b>Excel</b> con las ventas del cierre' + (ob.length ? ' y <b>PDF</b> con cada observación' : '') + '.</p>' : '') + resPie_(cfgA);
   const k = etaCuenta_(L);
   const asunto = '🏁 Terminó «' + inf.n + '» · Cierre ' + cierre + ' · ' + (pub === 'VEN' ? aviCap_(nombre) + ' · ' : pub === 'JEFE' ? 'Equipo ' + aviCap_(nombre) + ' · ' : '') + k.ok + '/' + k.n + ' completas' + (ob.length ? ' · ' + ob.filter(x => x.pend.length).length + ' por subsanar' : '');
   const arch = (pub === 'VEN' ? aviCap_(nombre) : pub === 'JEFE' ? 'Equipo ' + aviCap_(nombre) : 'Todas las ventas') + ' - Cierre ' + cierre;
   const adj = () => { if (!L.length) return []; const a = [resExcel_(arch, 'Cierre ' + cierre + ' · ' + arch, L, pub === 'VEN' ? [['Proyecto', 'proyecto']] : pub === 'JEFE' ? [['Vendedor', 'vendedor'], ['Proyecto', 'proyecto']] : [['Jefe de ventas', 'jefe'], ['Vendedor', 'vendedor'], ['Proyecto', 'proyecto']])];
     if (ob.length) try { const pv = resPorVen_(ob); a.push(resPdf_('Observaciones ' + arch, 'Observaciones · ' + arch + ' · tras «' + inf.n + '»', pub === 'VEN' ? [{ ventas: ob }] : Object.keys(pv).sort().map(v => ({ h: '👤 ' + aviEsc_(v) + (pub !== 'JEFE' ? ' <small style="color:#667085">· ' + aviEsc_(pv[v][0].jefe) + '</small>' : '') + ' · ' + pv[v].length, ventas: pv[v] })))); } catch (z) {}
     return a; };
-  return { asunto: asunto, html: html, texto: inf.hecho + '\n' + (sig ? sig.replace(/<[^>]+>/g, '') + '\n' : '') + resMotivaTxt_(ob) + cfgA.portal, adj: adj, exps: ob.map(x => x.id) };
+  return { asunto: asunto, html: html, texto: inf.ven + '\n' + (sig ? sig.replace(/<[^>]+>/g, '') + '\n' : '') + resMotivaTxt_(ob) + cfgA.portal, adj: adj, exps: ob.map(x => x.id) };
 }
 /** Todos los correos de una etapa terminada: [{ pub, nombre, para, ...correo }] */
 function etaArmar_(c, cfgA, cal, e, B) {
