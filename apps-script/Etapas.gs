@@ -1,0 +1,159 @@
+/**
+ * 🏁 ALERTAS AL TERMINAR CADA ETAPA DEL CALENDARIO DE REVISIONES (hoja CALENDARIO)
+ * Cuando termina una etapa de un cierre (Entrega de files, Revisión, Contratos presenta revisión, Comercial subsana,
+ * Comercial presenta subsanados, Verificación, Presentación a gerencia) se envía UN correo a cada público:
+ *   👤 cada vendedor con ventas en ese cierre (sus ventas) · 👨‍💼 cada jefe (su equipo) · 🏢 gerente y asistente comercial (todo)
+ *   📋 Contratos: administración, asistentes y cumplimiento de Accesos + correos extra (todas las ventas).
+ * Cada correo: qué etapa terminó, qué sigue y hasta cuándo, mensaje motivador, tarjeta del cierre, ventas observadas,
+ * y 📎 Excel (formato de Exportar del portal) + PDF de observaciones. Usa Resumenes.gs y Avisos.gs.
+ * Revisa cada hora (tarea etapasTick). Cada envío queda en AVISOS_CORREO y no se repite.
+ * Configuración propia (ETAPAS_CFG): se ve y se guarda desde el portal, 📧 Avisos por correo.
+ */
+try {
+  ['etapasConfig', 'etapasGuardar', 'etapasPrueba'].forEach(f => { if (API_PUBLICA.indexOf(f) < 0) API_PUBLICA.push(f); });
+  if (SOLO_LECTURA.indexOf('etapasConfig') < 0) SOLO_LECTURA.push('etapasConfig');
+} catch (e) {}
+
+const ETA_DEF = { activo: false, etapas: { E: true, R: true, P: true, S: true, X: true, V: true, G: true }, ven: true, jef: true, ger: true, con: true, extra: 'cjibaja@grupomg.pe' };
+const ETA_INFO = {
+  E: { n: 'Entrega de files (Comercial)', hecho: 'Terminó el plazo para que Comercial entregue los files del cierre.', ven: 'Si te falta entregar algún file, entrégalo hoy mismo a Contratos y avísanos por correo y/o WhatsApp.' },
+  R: { n: 'Revisión de files (Contratos)', hecho: 'Contratos terminó de revisar los files del cierre.', ven: 'Muy pronto verás en el portal las observaciones de tus ventas.' },
+  P: { n: 'Contratos presenta revisión', hecho: 'Contratos presentó la revisión: las observaciones de cada venta ya están en el portal.', ven: 'Revisa tus observaciones en el portal y empieza a subsanar: ¡mientras antes, mejor!' },
+  S: { n: 'Comercial subsana', hecho: 'Terminaron los días para subsanar las observaciones.', ven: 'Si te queda algo por subsanar, súbelo por el portal antes del cierre de “Comercial presenta subsanados”.' },
+  X: { n: 'Comercial presenta subsanados', hecho: 'Venció el plazo para presentar subsanados.', ven: 'Lo que sigue observado quedó fuera de plazo: subsánalo lo antes posible y pide habilitación desde el expediente en el portal.' },
+  V: { n: 'Verificación de subsanaciones', hecho: 'Contratos terminó de verificar las subsanaciones.', ven: 'Revisa en el portal si alguna venta sigue observada y subsánala lo antes posible.' },
+  G: { n: 'Presentación a gerencia', hecho: 'Se presentó a gerencia el resultado final del cierre.', ven: 'Gracias por tu esfuerzo en este cierre. ¡Vamos por el siguiente! 🚀' }
+};
+const ETA_ORDEN = ['E', 'R', 'P', 'S', 'X', 'V', 'G'];
+function etaCod_(t) { t = norm_(t); return /FERIADO/.test(t) ? 'F' : /ENTREGA/.test(t) ? 'E' : /REVISION DE FILES/.test(t) ? 'R' : /CONTRATOS PRESENTA/.test(t) ? 'P' : /PRESENTA SUBSANADOS/.test(t) ? 'X' : /SUBSANA/.test(t) && !/VERIFICACION/.test(t) ? 'S' : /VERIFICACION/.test(t) ? 'V' : /GERENCIA/.test(t) ? 'G' : ''; }
+function etaCfg_() {
+  let c = {}; try { c = JSON.parse(PropertiesService.getScriptProperties().getProperty('ETAPAS_CFG') || '{}'); } catch (e) {}
+  const r = Object.assign({}, ETA_DEF, c); r.etapas = Object.assign({}, ETA_DEF.etapas, c.etapas || {}); return r;
+}
+const etaHm_ = (d, h) => { const p = String(h || '').match(/^(\d{1,2}):(\d{2})/), x = new Date(d.getTime()); if (p) x.setHours(+p[1], +p[2], 0, 0); else x.setHours(23, 59, 0, 0); return x; };
+const etaFecha_ = d => Utilities.formatDate(d, 'America/Lima', 'dd/MM/yyyy') + (Utilities.formatDate(d, 'America/Lima', 'HH:mm') !== '23:59' ? ' ' + Utilities.formatDate(d, 'America/Lima', 'h:mm a').toLowerCase() : '');
+/** Etapas del calendario por cierre: [{ cierre, cod, ini, fin, hora }] (una por cierre y etapa; fin = último día a la hora límite). */
+function etaCalendario_() {
+  const h = ss_().getSheetByName('CALENDARIO'), n = h ? h.getLastRow() : 0, m = {}; if (n < 2) return [];
+  h.getRange(2, 1, n - 1, 4).getValues().forEach(r => {
+    const cod = etaCod_(r[2]); if (!cod || cod === 'F' || !(r[1] instanceof Date) || !String(r[0]).trim()) return;
+    const k = norm_(r[0]) + '|' + cod, ini = new Date(r[1]); ini.setHours(0, 0, 0, 0);
+    const fin = etaHm_(r[1], r[3] instanceof Date ? Utilities.formatDate(r[3], 'America/Lima', 'HH:mm') : r[3]);
+    if (!m[k]) m[k] = { cierre: norm_(r[0]), cod: cod, ini: ini, fin: fin };
+    else { if (ini < m[k].ini) m[k].ini = ini; if (fin > m[k].fin) m[k].fin = fin; }
+  });
+  return Object.keys(m).map(k => m[k]).sort((a, b) => a.fin - b.fin);
+}
+/** Qué sigue después de la etapa e en el mismo cierre. */
+function etaSigue_(cal, e) {
+  const s = cal.filter(x => x.cierre === e.cierre && ETA_ORDEN.indexOf(x.cod) > ETA_ORDEN.indexOf(e.cod)).sort((a, b) => ETA_ORDEN.indexOf(a.cod) - ETA_ORDEN.indexOf(b.cod))[0];
+  if (!s) return '';
+  const ini = Utilities.formatDate(s.ini, 'America/Lima', 'dd/MM'), fin = etaFecha_(s.fin);
+  return '➡️ <b>Sigue: ' + aviEsc_(ETA_INFO[s.cod].n) + '</b> · ' + (ini === Utilities.formatDate(s.fin, 'America/Lima', 'dd/MM') ? fin : 'del ' + ini + ' al ' + fin)
+    + (s.cod === 'S' || s.cod === 'X' ? (() => { const x = cal.find(y => y.cierre === e.cierre && y.cod === 'X'); return x && s.cod !== 'X' ? '<br>⏰ Comercial presenta subsanados hasta el <b>' + etaFecha_(x.fin) + '</b>' : ''; })() : '');
+}
+
+/* ---------- correos ---------- */
+const etaCuenta_ = l => { const c = k => l.filter(x => norm_(x.estado) === k).length; return { n: l.length, ok: c('COMPLETO'), obs: c('OBSERVADO'), sub: c('SUBSANADO'), pen: c('PENDIENTE') }; };
+const etaChips_ = l => { const k = etaCuenta_(l); return '<p style="font-size:14px">' + k.n + ' venta' + (k.n === 1 ? '' : 's') + ' del cierre: 🟢 <b>' + k.ok + '</b> completas · 🔴 <b>' + k.obs + '</b> observadas · 🟠 <b>' + k.sub + '</b> subsanadas en revisión · 🟡 <b>' + k.pen + '</b> por revisar</p>'; };
+function etaCuadro_(ob) {
+  const jefes = {}; ob.forEach(x => ((jefes[x.jefe || '—'] = jefes[x.jefe || '—'] || {})[x.vendedor || '—'] = (jefes[x.jefe || '—'][x.vendedor || '—'] || [])).push(x));
+  const td = 'padding:5px 6px;border:1px solid #D9DEE8;text-align:center';
+  return '<table style="border-collapse:collapse;width:100%;margin-top:6px"><tr style="background:#0C1A3D;color:#fff"><th style="padding:6px;text-align:left">Jefe · vendedor</th><th style="padding:6px">Con obs.</th><th style="padding:6px">🔴 Por subsanar</th><th style="padding:6px">Vencidas</th></tr>'
+    + Object.keys(jefes).sort().map(j => { const t = [].concat.apply([], Object.keys(jefes[j]).map(v => jefes[j][v]));
+      return '<tr style="background:#F4F6FA"><td style="padding:6px;border:1px solid #D9DEE8"><b>' + aviEsc_(String(j).toUpperCase()) + '</b></td><td style="' + td + '"><b>' + t.length + '</b></td><td style="' + td + '"><b>' + t.filter(x => x.pend.length).length + '</b></td><td style="' + td + '"><b>' + t.filter(x => x.dias != null && x.dias < 0).length + '</b></td></tr>'
+        + Object.keys(jefes[j]).sort().map(v => { const a = jefes[j][v]; return '<tr><td style="padding:4px 6px 4px 18px;border:1px solid #D9DEE8">' + aviEsc_(v) + '</td><td style="' + td + '">' + a.length + '</td><td style="' + td + '">' + a.filter(x => x.pend.length).length + '</td><td style="' + td + ';color:#B42318">' + (a.filter(x => x.dias != null && x.dias < 0).length || '') + '</td></tr>'; }).join(''); }).join('') + '</table>';
+}
+/** Un correo de etapa para un público. L = ventas del cierre que le tocan. */
+function etaCorreo_(cfgA, cal, e, pub, nombre, L) {
+  const inf = ETA_INFO[e.cod], ob = L.filter(resConObs_), cierre = aviCap_(e.cierre), saludo = pub === 'CON' ? 'equipo de Contratos y Cobranzas' : aviEsc_(aviCap_(String(nombre).split(' ')[0]));
+  const tit = { VEN: '👤 ' + String(nombre).toUpperCase(), JEFE: '', GER: '🏢 TODAS LAS VENTAS', CON: '📋 TODAS LAS VENTAS' }[pub];
+  const banda = '<table role="presentation" style="width:100%;max-width:760px;border-collapse:collapse;margin:0 0 12px"><tr><td style="background:#0C1A3D;color:#fff;border-radius:10px;padding:14px 16px;font-family:Arial,sans-serif">'
+    + '<div style="font-size:12px;opacity:.8">📅 Calendario de revisiones · Cierre ' + aviEsc_(cierre) + '</div><div style="font-size:18px;font-weight:bold;margin-top:4px">🏁 Terminó: ' + aviEsc_(inf.n) + '</div>'
+    + '<div style="font-size:13px;margin-top:4px;opacity:.9">' + aviEsc_(etaFecha_(e.fin)) + '</div></td></tr></table>';
+  const sig = etaSigue_(cal, e);
+  const html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1F2937;max-width:820px">' + banda
+    + '<p>Hola ' + saludo + ',</p><p>' + aviEsc_(inf.hecho) + (pub === 'VEN' || pub === 'JEFE' ? ' ' + aviEsc_(inf.ven) : '') + '</p>'
+    + (sig ? '<p style="background:#EEF3FF;border-radius:8px;padding:10px 12px">' + sig + '</p>' : '')
+    + (['P', 'S', 'X', 'V'].indexOf(e.cod) >= 0 && ob.length ? resMotiva_(ob, pub === 'CON' ? 'GER' : pub, cfgA) : '')
+    + (L.length ? aviTarjeta_(nombre, e.cierre, L, tit || undefined) + etaChips_(L) : '<p>No hay ventas de este cierre.</p>')
+    + (ob.length ? (pub === 'VEN' || pub === 'JEFE' ? '<h3 style="margin:14px 0 6px">Ventas con observaciones (' + ob.length + ')</h3>' + resTabla_(ob) : '<h3 style="margin:14px 0 6px">Observaciones por jefe y vendedor</h3>' + etaCuadro_(ob)) : (L.length && ETA_ORDEN.indexOf(e.cod) >= 2 ? '<p>🎉 No hay observaciones pendientes en este cierre.</p>' : ''))
+    + (L.length ? '<p>📎 Adjuntos: <b>Excel</b> con las ventas del cierre ' + aviEsc_(cierre) + (ob.length ? ' y <b>PDF</b> con el detalle de cada observación' : '') + '.</p>' : '') + resPie_(cfgA);
+  const k = etaCuenta_(L);
+  const asunto = '🏁 Terminó «' + inf.n + '» · Cierre ' + cierre + ' · ' + (pub === 'VEN' ? aviCap_(nombre) + ' · ' : pub === 'JEFE' ? 'Equipo ' + aviCap_(nombre) + ' · ' : '') + k.ok + '/' + k.n + ' completas' + (ob.length ? ' · ' + ob.filter(x => x.pend.length).length + ' por subsanar' : '');
+  const arch = (pub === 'VEN' ? aviCap_(nombre) : pub === 'JEFE' ? 'Equipo ' + aviCap_(nombre) : 'Todas las ventas') + ' - Cierre ' + cierre;
+  const adj = () => { if (!L.length) return []; const a = [resExcel_(arch, 'Cierre ' + cierre + ' · ' + arch, L, pub === 'VEN' ? [['Proyecto', 'proyecto']] : pub === 'JEFE' ? [['Vendedor', 'vendedor'], ['Proyecto', 'proyecto']] : [['Jefe de ventas', 'jefe'], ['Vendedor', 'vendedor'], ['Proyecto', 'proyecto']])];
+    if (ob.length) try { const pv = resPorVen_(ob); a.push(resPdf_('Observaciones ' + arch, 'Observaciones · ' + arch + ' · tras «' + inf.n + '»', pub === 'VEN' ? [{ ventas: ob }] : Object.keys(pv).sort().map(v => ({ h: '👤 ' + aviEsc_(v) + (pub !== 'JEFE' ? ' <small style="color:#667085">· ' + aviEsc_(pv[v][0].jefe) + '</small>' : '') + ' · ' + pv[v].length, ventas: pv[v] })))); } catch (z) {}
+    return a; };
+  return { asunto: asunto, html: html, texto: inf.hecho + '\n' + (sig ? sig.replace(/<[^>]+>/g, '') + '\n' : '') + resMotivaTxt_(ob) + cfgA.portal, adj: adj, exps: ob.map(x => x.id) };
+}
+/** Todos los correos de una etapa terminada: [{ pub, nombre, para, ...correo }] */
+function etaArmar_(c, cfgA, cal, e, B) {
+  const L = B.filter(x => aviMesK_(x.mes) === aviMesK_(e.cierre)), m = aviCorreos_(), out = [];
+  const h = ss_().getSheetByName(HOJA_ACCESO), n = h.getLastRow(), acc = n >= 2 ? h.getRange(2, 1, n - 1, 6).getValues().filter(r => norm_(r[5]) === 'SI') : [];
+  const porRol = roles => acc.filter(r => roles.indexOf(norm_(r[2])) >= 0).map(r => ({ nombre: txt_(r[0]), correo: aviMails_(r[1])[0] || '' }));
+  const add = (pub, nombre, para, l) => out.push(Object.assign({ pub: pub, nombre: nombre, para: para }, etaCorreo_(cfgA, cal, e, pub, nombre, l)));
+  if (c.ven) [...new Set(L.map(x => x.vendedor).filter(Boolean))].sort().forEach(v => add('VEN', v, m[norm_(v)] || '', L.filter(x => norm_(x.vendedor) === norm_(v))));
+  if (c.jef) [...new Set(L.map(x => x.jefe).filter(j => j && !/vigencia/i.test(j)))].sort().forEach(j => add('JEFE', j, m[norm_(j)] || '', L.filter(x => norm_(x.jefe) === norm_(j))));
+  if (c.ger) porRol(['GERENTE', 'ASISTENTE COMERCIAL']).forEach(p => add('GER', p.nombre, p.correo, L));
+  if (c.con) { const con = porRol(['ADMIN', 'ASISTENTE', 'CUMPLIMIENTO']).map(p => p.correo).concat(aviMails_(c.extra)).filter(Boolean);
+    const u = [...new Set(con.map(x => x.toLowerCase()))]; add('CON', 'Contratos y Cobranzas', u.join(','), L); }
+  return out;
+}
+/** Tarea de cada hora: envía las alertas de las etapas que terminaron en las últimas 36 horas (una vez por persona). */
+function etapasTick() {
+  const c = etaCfg_(); if (!c.activo) return;
+  const t0 = Date.now(), ahora = new Date(), cal = etaCalendario_(), listas = cal.filter(e => c.etapas[e.cod] && e.fin <= ahora && ahora - e.fin < 36 * 36e5);
+  if (!listas.length) return;
+  const hechos = aviHechos_(), cfgA = aviCfg_(), B = aviBase_(ahora), hoja = aviHoja_();
+  for (let i = 0; i < listas.length; i++) {
+    const e = listas[i], base = 'ETAPA|' + e.cierre + '|' + e.cod + '|'; if (hechos[base + 'FIN']) continue;
+    const l = etaArmar_(c, cfgA, cal, e, B); let corte = false;
+    for (let j = 0; j < l.length; j++) {
+      const x = l[j], clave = base + x.pub + '|' + norm_(x.nombre); if (hechos[clave]) continue;
+      if (Date.now() - t0 > 270000) { corte = true; break; }   // la próxima hora sigue con los que faltan
+      let res = 'ENVIADO';
+      if (!x.para) res = 'SIN CORREO';
+      else try { if (MailApp.getRemainingDailyQuota() < x.para.split(',').length) res = 'SIN CUOTA (límite diario de Gmail)'; else MailApp.sendEmail({ to: x.para, subject: x.asunto, htmlBody: x.html, body: x.texto, attachments: x.adj(), name: 'Contratos y Cobranzas MG' }); }
+      catch (err) { res = 'ERROR: ' + err.message; }
+      hoja.getRange(hoja.getLastRow() + 1, 1, 1, AVI_HDR.length).setValues([[new Date(), 'ETAPA ' + e.cod + ' · ' + x.pub, x.nombre, x.para, '', x.exps.join(', '), x.asunto, res, res === 'ENVIADO' || res === 'SIN CORREO' ? clave : '']]);
+      if (res === 'SIN CORREO') hechos[clave] = 1;
+    }
+    if (corte) return;
+    hoja.getRange(hoja.getLastRow() + 1, 1, 1, AVI_HDR.length).setValues([[new Date(), 'ETAPA ' + e.cod, '', '', '', '', 'Alertas de «' + ETA_INFO[e.cod].n + '» · ' + aviCap_(e.cierre) + ' completas', 'ENVIADO', base + 'FIN']]);
+  }
+}
+
+/* ---------- portal (solo administración) ---------- */
+function etapasConfig(token) {
+  const u = sesion_(token); aviAdmin_(u);
+  const c = etaCfg_(), ahora = new Date(), cal = etaCalendario_();
+  const ult = cal.filter(e => e.fin <= ahora).slice(-1)[0], prox = cal.filter(e => e.fin > ahora)[0];
+  const tarea = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'etapasTick');
+  const f = e => e ? { etapa: ETA_INFO[e.cod].n, cierre: aviCap_(e.cierre), fin: etaFecha_(e.fin) } : null;
+  return { cfg: c, tarea: tarea, ultima: f(ult), proxima: f(prox), nombres: ETA_ORDEN.map(k => [k, ETA_INFO[k].n]) };
+}
+function etapasGuardar(token, d) {
+  const u = sesion_(token); aviAdmin_(u); d = d || {};
+  const et = {}; ETA_ORDEN.forEach(k => et[k] = !!(d.etapas && d.etapas[k]));
+  const c = { activo: !!d.activo, etapas: et, ven: !!d.ven, jef: !!d.jef, ger: !!d.ger, con: !!d.con, extra: aviMails_(d.extra).join(', ') };
+  PropertiesService.getScriptProperties().setProperty('ETAPAS_CFG', JSON.stringify(c));
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'etapasTick').forEach(t => ScriptApp.deleteTrigger(t));
+  if (c.activo) ScriptApp.newTrigger('etapasTick').timeBased().everyHours(1).create();
+  log_(u.nombre, 'AVISOS_ETAPAS', (c.activo ? 'activadas' : 'desactivadas') + ' · ' + ETA_ORDEN.filter(k => et[k]).join('') + ' · extra ' + (c.extra || '—'));
+  return etapasConfig(token);
+}
+/** Prueba: arma las alertas de la ÚLTIMA etapa terminada (o la indicada) y envía a "para" una muestra de cada público. */
+function etapasPrueba(token, cod, op) {
+  const u = sesion_(token); aviAdmin_(u);
+  const cf = aviCfg_(), o = op && typeof op === 'object' ? op : { ambos: cf.pruebaAmbos, otro: cf.pruebaOtro };
+  const base = aviMails_(u.correo)[0] || aviMails_(cf.copia)[0]; if (!base) throw new Error('Tu usuario no tiene correo en Accesos.');
+  const para = [...new Set([base].concat(o.ambos ? aviMails_(o.otro) : []).map(x => x.toLowerCase()))].join(',');
+  const c = Object.assign(etaCfg_(), { ven: true, jef: true, ger: true, con: true }), ahora = new Date(), cal = etaCalendario_();
+  const e = cod ? cal.filter(x => x.cod === cod && x.fin <= ahora).slice(-1)[0] : cal.filter(x => x.fin <= ahora).slice(-1)[0];
+  if (!e) throw new Error('Todavía no terminó ninguna etapa' + (cod ? ' de ese tipo' : '') + ' en el calendario.');
+  const l = etaArmar_(c, cf, cal, e, aviBase_(ahora)), mues = [];
+  ['VEN', 'JEFE', 'GER', 'CON'].forEach(p => { const a = l.filter(x => x.pub === p).sort((x, y) => y.exps.length - x.exps.length)[0]; if (a) mues.push(a); });
+  mues.forEach(x => MailApp.sendEmail({ to: para, subject: '[PRUEBA] ' + x.asunto, htmlBody: '<p style="background:#EEF1F7;padding:8px;font-family:Arial;font-size:13px">Prueba (' + ({ VEN: 'vendedor', JEFE: 'jefe de ventas', GER: 'gerencia / asistente comercial', CON: 'Contratos' }[x.pub]) + '): este correo saldría a <b>' + aviEsc_(x.para || '(sin correo: ' + x.nombre + ' no tiene correo en Accesos)') + '</b>. En total esta etapa enviaría ' + l.length + ' correos.</p>' + x.html, body: x.texto, attachments: x.adj(), name: 'Contratos y Cobranzas MG' }));
+  return { para: para, etapa: ETA_INFO[e.cod].n + ' · ' + aviCap_(e.cierre), enviados: mues.length, total: l.length };
+}
