@@ -286,11 +286,11 @@ function aviJefes_(c, enviar, soloUno) {
       + '<td style="padding:6px;border:1px solid #D9DEE8;vertical-align:top">' + (x.pend.length ? '<b style="color:#B42318">🔴 ' + x.pend.length + '</b> ' + aviEsc_(x.pend.map(p => p.punto).join(' / ')) : '') + (x.rev.length ? '<br><span style="color:#B54708">🕓 ' + x.rev.length + ' en revisión</span>' : '') + '</td>'
       + '<td style="padding:6px;border:1px solid #D9DEE8;vertical-align:top;white-space:nowrap;color:' + (x.dias != null && x.dias <= 0 ? '#B42318' : '#1F2937') + '">' + (x.lim ? aviEsc_(fmtPlazo_(x.lim)) + (x.dias < 0 ? '<br><b>vencido</b>' : x.dias === 0 ? '<br><b>vence hoy</b>' : '') : '—') + '</td></tr>';
     const html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1F2937;max-width:820px"><p>Hola ' + aviEsc_(aviCap_(String(j).split(' ')[0])) + ',</p><p>Este es el resumen de revisiones de tu equipo.</p>'
-      + (ci.length ? '<p><b>Cierre ' + aviEsc_(aviCap_(cierre)) + ':</b> ' + ci.length + ' venta' + (ci.length > 1 ? 's' : '') + ' · 🟢 ' + cnt('COMPLETO') + ' completas · 🔴 ' + ci.filter(x => x.pend.length).length + ' con observaciones por subsanar · 🕓 ' + ci.filter(x => !x.pend.length && x.rev.length).length + ' en revisión de Contratos · 🟡 ' + cnt('PENDIENTE') + ' por revisar</p>' : '')
+      + (ci.length ? aviTarjeta_(j, cierre, ci) : '')
       + (ob.length ? '<h3 style="margin:14px 0 6px">Ventas con observaciones (' + ob.length + ')</h3>' + Object.keys(porV).sort().map(v => '<p style="margin:10px 0 4px"><b>👤 ' + aviEsc_(v) + '</b> · ' + porV[v].length + '</p><table style="border-collapse:collapse;width:100%"><tr style="background:#0C1A3D;color:#fff"><th style="padding:6px;text-align:left">Venta</th><th style="padding:6px;text-align:left">Qué falta</th><th style="padding:6px;text-align:left">Plazo</th></tr>' + porV[v].map(fila).join('') + '</table>').join('') : '<p>🎉 Tu equipo no tiene observaciones pendientes.</p>')
-      + '<p>📎 Adjunto: Excel con todas las ventas del cierre ' + aviEsc_(aviCap_(cierre)) + ' de tu equipo y una hoja con todo lo pendiente.</p><p><a href="' + aviEsc_(c.portal) + '">Abrir el Cuadro de Revisiones</a></p><p style="color:#667;font-size:12px">Resumen automático de Contratos y Cobranzas · Grupo MG.</p></div>';
+      + '<p>📎 Adjuntos: <b>Excel</b> con todas las ventas del cierre ' + aviEsc_(aviCap_(cierre)) + ' de tu equipo y una hoja con todo lo pendiente, y <b>PDF</b> con el detalle de las observaciones por vendedor.</p><p><a href="' + aviEsc_(c.portal) + '">Abrir el Cuadro de Revisiones</a></p><p style="color:#667;font-size:12px">Resumen automático de Contratos y Cobranzas · Grupo MG.</p></div>';
     out.push({ tipo: 'RESUMEN JEFE', vendedor: j, para: m[norm_(j)] || '', cc: fijos, sinCorreo: !m[norm_(j)], asunto: '📊 Revisiones de tu equipo · ' + aviCap_(j) + ' · ' + ob.filter(x => x.pend.length).length + ' con observaciones por subsanar',
-      html: html, texto: 'Resumen de revisiones de tu equipo (' + aviCap_(j) + '). ' + ob.length + ' ventas con observaciones. Excel adjunto.\n' + c.portal, exps: ob.map(x => x.id), ci: ci, ob: ob, cierre: cierre });
+      html: html, texto: 'Resumen de revisiones de tu equipo (' + aviCap_(j) + '). ' + ob.length + ' ventas con observaciones. Excel y PDF adjuntos.\n' + c.portal, exps: ob.map(x => x.id), ci: ci, ob: ob, cierre: cierre });
   });
   if (!enviar) return out;
   const lista = soloUno ? out.slice(0, 1) : out, filas = [];
@@ -301,7 +301,8 @@ function aviJefes_(c, enviar, soloUno) {
       if (!para) res = 'SIN CORREO';
       else {
         const xls = aviXlsx_('Revisiones ' + aviCap_(e.vendedor) + ' - ' + aviCap_(e.cierre), [['Cierre ' + aviCap_(e.cierre), e.ci.map(aviXlsFila_)], ['Pendientes', e.ob.map(aviXlsFila_)]]);
-        MailApp.sendEmail({ to: para, cc: soloUno ? '' : (e.para ? e.cc : []).join(','), subject: (soloUno ? '[PRUEBA] ' : '') + e.asunto, htmlBody: (soloUno ? '<p style="background:#EEF1F7;padding:8px;font-family:Arial;font-size:13px">Prueba: este resumen saldría a <b>' + aviEsc_(e.para || '(sin correo)') + '</b>.</p>' : '') + e.html, body: e.texto, attachments: [xls], name: 'Contratos y Cobranzas MG' });
+        const adj = [xls]; try { adj.push(aviPdf_(e)); } catch (z) {}   // si el PDF falla, igual sale el correo con el Excel
+        MailApp.sendEmail({ to: para, cc: soloUno ? '' : (e.para ? e.cc : []).join(','), subject: (soloUno ? '[PRUEBA] ' : '') + e.asunto, htmlBody: (soloUno ? '<p style="background:#EEF1F7;padding:8px;font-family:Arial;font-size:13px">Prueba: este resumen saldría a <b>' + aviEsc_(e.para || '(sin correo)') + '</b>.</p>' : '') + e.html, body: e.texto, attachments: adj, name: 'Contratos y Cobranzas MG' });
       }
     } catch (err) { res = 'ERROR: ' + err.message; }
     if (!soloUno) filas.push([new Date(), e.tipo, e.vendedor, e.para, e.cc.join(', '), e.exps.join(', '), e.asunto, res, clave]);
@@ -309,4 +310,33 @@ function aviJefes_(c, enviar, soloUno) {
   });
   if (filas.length) { const h = aviHoja_(); h.getRange(h.getLastRow() + 1, 1, filas.length, AVI_HDR.length).setValues(filas); }
   return lista;
+}
+
+/** Tarjeta "Equipo X · n/m ventas completas" (como en el portal), hecha con tablas para que se vea igual en Gmail y Outlook. */
+function aviConteo_(ci) {
+  const ok = ci.filter(x => norm_(x.estado) === 'COMPLETO').length, mal = ci.filter(x => norm_(x.estado) !== 'COMPLETO' && (x.pend.length || norm_(x.estado) === 'OBSERVADO')).length;
+  return { n: ci.length, ok: ok, mal: mal, rev: ci.length - ok - mal };
+}
+function aviTarjeta_(j, cierre, ci) {
+  const k = aviConteo_(ci), pc = k.n ? Math.round(k.ok / k.n * 100) : 0;
+  const barra = '<table role="presentation" style="width:100%;border-collapse:collapse;margin:8px 0 10px"><tr>' + (pc ? '<td style="width:' + pc + '%;height:8px;background:#1E8E3E;border-radius:4px 0 0 4px;font-size:0">&nbsp;</td>' : '') + (pc < 100 ? '<td style="height:8px;background:#EEF1F6;border-radius:' + (pc ? '0 4px 4px 0' : '4px') + ';font-size:0">&nbsp;</td>' : '') + '</tr></table>';
+  return '<table role="presentation" style="width:100%;max-width:760px;border-collapse:separate;border:1px solid #E3E7EE;border-radius:12px;margin:6px 0 14px"><tr><td style="padding:12px 16px">'
+    + '<table role="presentation" style="width:100%;border-collapse:collapse"><tr><td style="font-size:15px;font-weight:bold;color:#0C1A3D">👨‍💼 Equipo ' + aviEsc_(String(j).toUpperCase()) + '</td><td style="text-align:right;color:#667085;font-size:13px">' + aviEsc_(aviCap_(cierre)) + '</td></tr></table>'
+    + '<div style="margin-top:6px"><span style="font-size:26px;font-weight:bold;color:#0C1A3D">' + k.ok + '/' + k.n + '</span> <span style="color:#667085;font-size:15px;font-weight:bold">ventas completas</span></div>' + barra
+    + '<div style="font-size:13px;font-weight:bold"><span style="color:#1E8E3E">🟢 ' + k.ok + ' completa' + (k.ok === 1 ? '' : 's') + '</span>' + (k.mal ? ' &nbsp; <span style="color:#B42318">🔴 ' + k.mal + ' por corregir</span>' : '') + (k.rev ? ' &nbsp; <span style="color:#B54708">🟡 ' + k.rev + ' en revisión</span>' : '') + '</div></td></tr></table>';
+}
+/** PDF "Observaciones <jefe> - <cierre>": tarjeta del equipo y, por vendedor, cada venta con sus observaciones completas de SBS y de Cierre. */
+function aviPdf_(e) {
+  const porV = {}; e.ob.forEach(x => (porV[x.vendedor] = porV[x.vendedor] || []).push(x));
+  const caja = (t, est, obs) => (est || obs) ? '<td style="width:50%;vertical-align:top;padding:6px 8px;border:1px solid #D9DEE8"><div style="font-size:10px;color:#667085;font-weight:bold">' + t + ' · <span style="color:' + (norm_(est) === 'APROBADO' ? '#1E8E3E' : norm_(est) === 'OBSERVADO' ? '#B42318' : '#B54708') + '">' + aviEsc_(est || 'SIN REVISAR') + '</span></div><div style="font-size:11px;margin-top:3px">' + (aviEsc_(obs) || '—') + '</div></td>' : '<td style="width:50%;vertical-align:top;padding:6px 8px;border:1px solid #D9DEE8;font-size:10px;color:#667085;font-weight:bold">' + t + ' · sin observaciones</td>';
+  const venta = x => '<div style="page-break-inside:avoid;margin:0 0 10px"><div style="background:#F4F6FA;padding:6px 8px;border:1px solid #D9DEE8;border-bottom:0"><b>' + aviEsc_(x.cliente) + '</b> <span style="color:#667085;font-size:11px">· ' + aviEsc_(aviSub_(x) + ' · ' + aviCap_(x.mes)) + '</span>'
+    + '<span style="float:right;font-size:11px;color:' + (x.dias != null && x.dias <= 0 ? '#B42318' : '#1F2937') + '">' + (x.lim ? 'Plazo: ' + aviEsc_(fmtPlazo_(x.lim)) + (x.dias < 0 ? ' · VENCIDO' : x.dias === 0 ? ' · VENCE HOY' : '') : '') + '</span></div>'
+    + '<table style="width:100%;border-collapse:collapse"><tr>' + caja('SBS', x.sbs, x.obsSbs) + caja('CIERRE / CONTRACTUAL', x.ctr, x.obsCtr) + '</tr></table>'
+    + (x.rev.length ? '<div style="font-size:10px;color:#B54708;padding:3px 8px;border:1px solid #D9DEE8;border-top:0">🕓 ' + x.rev.length + ' punto(s) ya subsanado(s), en revisión de Contratos</div>' : '') + '</div>';
+  const html = '<html><head><meta charset="utf-8"></head><body style="font-family:Arial,sans-serif;color:#1F2937;font-size:12px">'
+    + '<div style="border-bottom:3px solid #0C1A3D;padding-bottom:6px;margin-bottom:10px"><b style="font-size:16px;color:#0C1A3D">Observaciones pendientes · Equipo ' + aviEsc_(String(e.vendedor).toUpperCase()) + '</b><br><span style="color:#667085">Contratos y Cobranzas · Grupo MG · ' + Utilities.formatDate(new Date(), 'America/Lima', 'dd/MM/yyyy HH:mm') + '</span></div>'
+    + (e.ci.length ? aviTarjeta_(e.vendedor, e.cierre, e.ci) : '')
+    + (e.ob.length ? Object.keys(porV).sort().map(v => '<h3 style="margin:14px 0 6px;color:#0C1A3D">👤 ' + aviEsc_(v) + ' · ' + porV[v].length + ' venta' + (porV[v].length > 1 ? 's' : '') + '</h3>' + porV[v].map(venta).join('')).join('') : '<p>🎉 Sin observaciones pendientes.</p>')
+    + '</body></html>';
+  return Utilities.newBlob(html, 'text/html', 'obs.html').getAs('application/pdf').setName('Observaciones ' + aviCap_(e.vendedor) + ' - ' + aviCap_(e.cierre) + '.pdf');
 }
