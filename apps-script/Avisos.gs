@@ -12,6 +12,7 @@
 const HOJA_AVI = 'AVISOS_CORREO';
 const AVI_HDR = ['Fecha', 'Tipo', 'Vendedor', 'Para', 'Copia', 'Expedientes', 'Asunto', 'Resultado', 'Claves'];
 const AVI_DEF = { activo: false, hora: 8, d2: true, d1: true, d0: true, vencido: true, resumen: true, copiaJefe: true, devuelto: false, habilitado: false, espera: false, jefes: 'NO', jefesCopia: false,
+  pruebaAmbos: false, pruebaOtro: 'contratosycobranzas.mg@gmail.com',
   copia: 'mvalles@grupomg.pe', portal: 'https://mg-contratosycobranzas.github.io/revision-expedientes/' };
 try {
   ['avisosConfig', 'avisosGuardar', 'avisosVista', 'avisosPrueba'].forEach(f => { if (API_PUBLICA.indexOf(f) < 0) API_PUBLICA.push(f); });
@@ -219,7 +220,8 @@ function avisosGuardar(token, d) {
   const u = sesion_(token); aviAdmin_(u); d = d || {};
   const hora = Math.max(6, Math.min(20, Math.round(Number(d.hora) || 8))), copia = aviMails_(d.copia).join(', ');
   const c = { activo: !!d.activo, hora: hora, d2: !!d.d2, d1: !!d.d1, d0: !!d.d0, vencido: !!d.vencido, resumen: !!d.resumen, copiaJefe: !!d.copiaJefe, copia: copia, portal: String(d.portal || AVI_DEF.portal).trim(),
-    devuelto: !!d.devuelto, habilitado: !!d.habilitado, espera: !!d.espera, jefes: ['DIARIO', 'LUNES'].indexOf(d.jefes) >= 0 ? d.jefes : 'NO', jefesCopia: !!d.jefesCopia };
+    devuelto: !!d.devuelto, habilitado: !!d.habilitado, espera: !!d.espera, jefes: ['DIARIO', 'LUNES'].indexOf(d.jefes) >= 0 ? d.jefes : 'NO', jefesCopia: !!d.jefesCopia,
+    pruebaAmbos: !!d.pruebaAmbos, pruebaOtro: aviMails_(d.pruebaOtro).join(', ') };
   if (!/^https:\/\//.test(c.portal)) c.portal = AVI_DEF.portal;
   PropertiesService.getScriptProperties().setProperty('AVISOS_CFG', JSON.stringify(c));
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'avisosTick').forEach(t => ScriptApp.deleteTrigger(t));
@@ -234,9 +236,12 @@ function avisosVista(token) {
   return l.map(e => ({ tipo: e.tipo, vendedor: e.vendedor, para: e.para, cc: e.cc, sinCorreo: !!e.sinCorreo, asunto: e.asunto, exps: e.exps, html: e.html }));
 }
 /** Administración: envía UNA muestra solo a quien la pide (no cuenta como aviso enviado). */
-function avisosPrueba(token, tipo) {
+function avisosPrueba(token, tipo, op) {
   const u = sesion_(token); aviAdmin_(u);
-  const yo = aviMails_(u.correo)[0] || aviMails_(aviCfg_().copia)[0]; if (!yo) throw new Error('Tu usuario no tiene correo en Accesos.');
+  const cf = aviCfg_(), o = op && typeof op === 'object' ? op : { ambos: cf.pruebaAmbos, otro: cf.pruebaOtro };
+  const base = aviMails_(u.correo)[0] || aviMails_(cf.copia)[0]; if (!base) throw new Error('Tu usuario no tiene correo en Accesos.');
+  // 📨 "Pruebas a ambos correos": además de tu correo de Accesos, a los correos extra (si está activado)
+  const yo = [...new Set([base].concat(o.ambos ? aviMails_(o.otro) : []).map(x => x.toLowerCase()))].join(',');
   if (tipo === 'JEFES') { const r = aviJefes_(aviCfg_(), true, yo)[0]; if (!r) throw new Error('No hay jefes con ventas para resumir.'); if (!/^ENVIADO/.test(r.resultado)) throw new Error(r.resultado); return { para: yo, asunto: r.asunto }; }
   const e = aviArmar_(aviCfg_(), false)[0];
   if (!e) { MailApp.sendEmail({ to: yo, subject: '[PRUEBA] Avisos por correo · Cuadro de Revisiones', body: 'Los avisos funcionan. Hoy no hay expedientes que venzan en los próximos 2 días.', name: 'Contratos y Cobranzas MG' }); return { para: yo, asunto: '(sin expedientes por vencer hoy)' }; }
