@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.12-5",
-  "notas": "Alertas por correo al terminar cada etapa del calendario de revisiones",
+  "version": "2026.12.12-6",
+  "notas": "Aviso al vendedor cuando se revisa su venta (Cierre y SBS) y recuadro motivador",
   "archivos": [
     "Ruta",
     "Comisiones",
@@ -17,7 +17,8 @@
     "Registro",
     "Interno",
     "Resumenes",
-    "Etapas"
+    "Etapas",
+    "Revisados"
   ],
   "sha256": {
     "Ruta": "da3a8e6a0cb2692ea12031e285aee5c4fc8447f8fa5d0b684dbe44d333df8ec6",
@@ -35,7 +36,8 @@
     "Registro": "d70375b0134b3bc2721d551c3d0058b5bc283e5e16887a8a845366eaaf840b44",
     "Interno": "a74bee0652045a113fc9c5c20b79580ff4ab330be674669d6736ebc25f17f2cc",
     "Resumenes": "f3232b1a2fc6d98f83030734bc20acff459b3fd498a1fabed8e495afed5c4af5",
-    "Etapas": "84eae10a51a999dd5ebdea779f15896063cb7c9d3bb618052bc7691facc44387"
+    "Etapas": "84eae10a51a999dd5ebdea779f15896063cb7c9d3bb618052bc7691facc44387",
+    "Revisados": "760a3999302e6276f896d319364f54ce88a50a00e29d657ee86f30b009ca73ad"
   },
-  "firma": "71e0a0425b7a87c0c9833079f95ebac919ece8485c76fca6b3715cb5f1cd481e"
+  "firma": "825446760cf2d9caaba9bd6f42b17f3b8fe9f76d2e3f3ab7bcb4caa5c5c0bc82"
 }
