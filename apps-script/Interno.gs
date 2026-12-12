@@ -11,6 +11,9 @@ try {
 } catch (e) {}
 
 const INT_COMERCIAL = ['VENDEDOR', 'JEFE', 'APOYO', 'GERENTE'];
+/** Alerta por correo cada vez que se completa o cambia la nota INTERNO (no al borrarla). */
+const INT_ALERTA = ['mvalles@grupomg.pe', 'cjibaja@grupomg.pe'];
+const INT_PORTAL = 'https://mg-contratosycobranzas.github.io/revision-expedientes/';
 function intPuede_(u) {
   if (u.rol === 'ADMIN') return true;
   if (INT_COMERCIAL.indexOf(String(u.rol || '').toUpperCase()) >= 0) return false;
@@ -49,6 +52,7 @@ function sbsInternoGuardar(token, id, texto) {
     cel.setValue(/^[=+\-@]/.test(nv) ? "'" + nv : nv);
     intLog_(u, id, 'antes', antes); intLog_(u, id, 'ahora', nv);
     try { tocarDatos_(); } catch (e) {}
+    if (nv) intAlerta_(u, String(id).trim(), antes, nv);
     return { cambio: true, valor: nv };
   } finally { lock.releaseLock(); }
 }
@@ -58,4 +62,26 @@ function intLog_(u, id, etq, txt) {
   const pre = String(id).trim() + ' · ' + etq + ': ', t = String(txt || '') || '(vacío)', max = 300 - pre.length - 8, partes = [];
   for (let i = 0; i < t.length; i += max) partes.push(t.slice(i, i + max));
   partes.forEach((p, i) => log_(u.nombre, 'SBS_INTERNO', pre + (partes.length > 1 ? '(' + (i + 1) + '/' + partes.length + ') ' : '') + p));
+}
+
+/** Correo de alerta a INT_ALERTA. Si falla, queda en LOG_WEB y la nota igual se guarda. */
+function intAlerta_(u, id, antes, ahora) {
+  try {
+    const e = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    let ref = id; try { if (typeof expRef_ === 'function') ref = expRef_(id) || id; } catch (z) {}
+    const cuando = Utilities.formatDate(new Date(), 'America/Lima', 'dd/MM/yyyy HH:mm');
+    const asunto = '🔒 Alerta INTERNO SBS · ' + ref;
+    const fila = (k, v, est) => '<tr><td style="padding:6px 10px;color:#5A6478;font-size:12px;white-space:nowrap;vertical-align:top">' + k + '</td><td style="padding:6px 10px;font-size:13px;' + (est || '') + '">' + v + '</td></tr>';
+    const html = '<div style="font-family:Arial,sans-serif;max-width:560px;border:1px solid #DCE1EA;border-radius:10px;overflow:hidden">'
+      + '<div style="background:#0C1A3D;color:#fff;padding:12px 16px;font-size:15px;font-weight:bold">🔒 Nota INTERNO (no comercial) · SBS</div>'
+      + '<table style="border-collapse:collapse;width:100%;margin:6px 0">'
+      + fila('Expediente', '<b>' + e(ref) + '</b>')
+      + fila('Nota', e(ahora), 'background:#FFF7E0;border-left:3px solid #E0A800;font-weight:bold')
+      + (antes ? fila('Antes', e(antes), 'color:#8A93A6;text-decoration:line-through') : '')
+      + fila('Registró', e(u.nombre) + ' · ' + cuando)
+      + '</table><div style="padding:10px 16px 14px"><a href="' + INT_PORTAL + '" style="background:#1F4FD1;color:#fff;text-decoration:none;padding:8px 14px;border-radius:6px;font-size:13px">Abrir el portal</a>'
+      + '<p style="color:#8A93A6;font-size:11px;margin:12px 0 0">Solo Contratos y Cobranzas. No reenviar a Comercial.</p></div></div>';
+    const texto = 'Nota INTERNO (no comercial) · SBS\n\nExpediente: ' + ref + '\nNota: ' + ahora + (antes ? '\nAntes: ' + antes : '') + '\nRegistró: ' + u.nombre + ' · ' + cuando + '\n\n' + INT_PORTAL + '\nSolo Contratos y Cobranzas. No reenviar a Comercial.';
+    MailApp.sendEmail({ to: INT_ALERTA.join(','), subject: asunto, htmlBody: html, body: texto, name: 'Contratos y Cobranzas MG' });
+  } catch (err) { try { log_('SISTEMA', 'SBS_INTERNO_CORREO_ERROR', id + ' · ' + err.message); } catch (z) {} }
 }
