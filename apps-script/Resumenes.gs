@@ -107,12 +107,12 @@ function resVendedores_(c, B, m) {
     const L = B.filter(x => norm_(x.vendedor) === norm_(v)), ob = L.filter(resConObs_), cc = L.filter(x => aviMesK_(x.mes) === ci.k), np = ob.filter(x => x.pend.length).length;
     const nom = aviCap_(v), arch = 'Observaciones ' + nom + ' - ' + Utilities.formatDate(new Date(), 'America/Lima', 'dd-MM-yyyy');
     const html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1F2937;max-width:820px"><p>Hola ' + aviEsc_(aviCap_(String(v).split(' ')[0])) + ',</p><p>Este es el resumen de tus ventas con observaciones pendientes.</p>'
-      + (cc.length ? aviTarjeta_(v, ci.mes, cc, '👤 ' + String(v).toUpperCase()) : '')
+      + resMotiva_(ob, 'VEN', c) + (cc.length ? aviTarjeta_(v, ci.mes, cc, '👤 ' + String(v).toUpperCase()) : '')
       + '<h3 style="margin:14px 0 6px">Ventas con observaciones (' + ob.length + ')</h3>' + resTabla_(ob)
       + '<p>Entra al portal, marca en cada expediente los puntos que ya subsanaste y adjunta el sustento. Si el plazo venció, pide habilitación desde el expediente.</p>'
       + resNota_('todas tus ventas') + resPie_(c);
     out.push({ tipo: 'RESUMEN VENDEDOR', nombre: v, para: m[norm_(v)] || '', cc: fijos, asunto: '📌 Tus observaciones pendientes · ' + nom + ' · ' + np + ' venta' + (np === 1 ? '' : 's') + ' por subsanar',
-      html: html, texto: 'Hola ' + nom + ', tienes ' + ob.length + ' ventas con observaciones. Excel y PDF adjuntos.\n' + c.portal, exps: ob.map(x => x.id),
+      html: html, texto: 'Hola ' + nom + ', tienes ' + ob.length + ' ventas con observaciones. Excel y PDF adjuntos.\n' + resMotivaTxt_(ob) + c.portal, exps: ob.map(x => x.id),
       adj: () => [resExcel_(arch, 'Ventas de ' + nom, L, [['Mes de cierre', 'mes'], ['Proyecto', 'proyecto']]), resPdf_(arch, 'Observaciones pendientes · ' + nom, [{ tarjeta: cc.length ? aviTarjeta_(v, ci.mes, cc, '👤 ' + String(v).toUpperCase()) : '', ventas: ob }])] });
   });
   return out;
@@ -134,7 +134,7 @@ function resGerencia_(c, B) {
     + tarjetas.map(t => { const pv = resPorVen_(t.ob); return '<tr style="background:#F4F6FA"><td style="padding:6px;border:1px solid #D9DEE8"><b>' + aviEsc_(String(t.j).toUpperCase()) + '</b></td><td style="padding:6px;border:1px solid #D9DEE8;text-align:center"><b>' + t.ob.length + '</b></td><td style="padding:6px;border:1px solid #D9DEE8;text-align:center"><b>' + t.ob.filter(x => x.pend.length).length + '</b></td><td style="padding:6px;border:1px solid #D9DEE8;text-align:center"><b>' + t.ob.filter(x => x.dias != null && x.dias < 0).length + '</b></td></tr>'
       + Object.keys(pv).sort().map(v => '<tr><td style="padding:4px 6px 4px 18px;border:1px solid #D9DEE8">' + aviEsc_(v) + '</td><td style="padding:4px;border:1px solid #D9DEE8;text-align:center">' + pv[v].length + '</td><td style="padding:4px;border:1px solid #D9DEE8;text-align:center">' + pv[v].filter(x => x.pend.length).length + '</td><td style="padding:4px;border:1px solid #D9DEE8;text-align:center;color:#B42318">' + (pv[v].filter(x => x.dias != null && x.dias < 0).length || '') + '</td></tr>').join(''); }).join('') + '</table>';
   const html = n2 => '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1F2937;max-width:820px"><p>Hola ' + aviEsc_(aviCap_(String(n2).split(' ')[0])) + ',</p><p>Este es el resumen de <b>todas las observaciones pendientes</b> de las ventas: ' + ob.length + ' ventas con observaciones, ' + np + ' con puntos por subsanar.</p>'
-    + tarjetas.filter(t => t.ci.length).map(t => aviTarjeta_(t.j, ci.mes, t.ci)).join('')
+    + resMotiva_(ob, 'GER', c) + tarjetas.filter(t => t.ci.length).map(t => aviTarjeta_(t.j, ci.mes, t.ci)).join('')
     + '<h3 style="margin:14px 0 6px">Observaciones por jefe y vendedor</h3>' + cuadro
     + resNota_('todas las ventas') + resPie_(c);
   const arch = 'Observaciones pendientes - ' + fecha;
@@ -142,8 +142,27 @@ function resGerencia_(c, B) {
     resPdf_(arch, 'Observaciones pendientes · todas las ventas', [].concat.apply([], tarjetas.map(t => { const pv = resPorVen_(t.ob); return [{ h: '👨‍💼 Equipo ' + aviEsc_(String(t.j).toUpperCase()), nivel: 2, tarjeta: t.ci.length ? aviTarjeta_(t.j, ci.mes, t.ci) : '' }].concat(Object.keys(pv).sort().map(v => ({ h: '👤 ' + aviEsc_(v) + ' · ' + pv[v].length, ventas: pv[v] }))); })))];
   return (dest.length ? dest : [{ nombre: 'Gerencia', rol: 'GERENTE', correo: '' }]).map(d => ({ tipo: 'RESUMEN GERENCIA', nombre: d.nombre, rol: d.rol, para: d.correo, cc: fijos,
     asunto: '🏢 Observaciones pendientes de ventas · ' + np + ' por subsanar · ' + Utilities.formatDate(new Date(), 'America/Lima', 'dd/MM/yyyy'), html: html(d.nombre),
-    texto: 'Resumen de observaciones pendientes: ' + ob.length + ' ventas. Excel y PDF adjuntos.\n' + c.portal, exps: ob.map(x => x.id), adj: adj }));
+    texto: 'Resumen de observaciones pendientes: ' + ob.length + ' ventas. Excel y PDF adjuntos.\n' + resMotivaTxt_(ob) + c.portal, exps: ob.map(x => x.id), adj: adj }));
 }
+
+/** 💪 Mensaje motivador según la urgencia: plazo vencido, por vencer (0 a 2 días) o a tiempo. quien = 'VEN' | 'JEFE' | 'GER'. */
+function resMotiva_(ob, quien, c) {
+  const l = ob.filter(x => x.pend.length && x.lim), ven = l.filter(x => x.dias < 0), pro = l.filter(x => x.dias >= 0 && x.dias <= 2).sort((a, b) => a.lim - b.lim);
+  const s = n => n === 1 ? '' : 's', aviso = 'avísanos por <b>correo</b>' + (aviMails_(c.copia).length ? ' (' + aviEsc_(aviMails_(c.copia).join(', ')) + ')' : '') + ' y/o por <b>WhatsApp</b> para revisarla' + '$' + ' de inmediato';
+  const caja = (bg, borde, col, tit, txt) => '<table role="presentation" style="width:100%;max-width:760px;border-collapse:collapse;margin:8px 0 12px"><tr><td style="background:' + bg + ';border-left:5px solid ' + borde + ';border-radius:8px;padding:12px 14px;font-family:Arial,sans-serif"><div style="font-size:15px;font-weight:bold;color:' + col + '">' + tit + '</div><div style="font-size:14px;color:#1F2937;margin-top:4px;line-height:1.45">' + txt + '</div></td></tr></table>';
+  const quienV = { VEN: ['Tienes', 'tu', 'tus'], JEFE: ['Tu equipo tiene', 'su', 'sus'], GER: ['Hay', 'su', 'sus'] }[quien] || ['Hay', 'su', 'sus'];
+  let h = '';
+  if (ven.length) h += caja('#FDECEC', '#B42318', '#B42318', '⏰ ¡Aún se puede regularizar! ' + ven.length + ' venta' + s(ven.length) + ' con el plazo vencido',
+    quienV[0] + ' <b>' + ven.length + ' venta' + s(ven.length) + '</b> cuyo plazo para subsanar ya venció. Subsánala' + s(ven.length) + ' <b>lo antes posible</b> desde el <a href="' + aviEsc_(c.portal) + '">portal</a> (marca los puntos y adjunta el sustento) y ' + aviso.replace('$', s(ven.length)) + '. '
+    + (quien === 'VEN' ? '¡Cada venta subsanada te acerca a tu comisión! 💪' : quien === 'JEFE' ? 'Acompaña a tu equipo para cerrarlas hoy mismo: ¡cada venta subsanada suma para todo el equipo! 💪' : 'Pidamos a los equipos priorizarlas hoy mismo. 💪'));
+  if (pro.length) h += caja('#FFF4E5', '#E07B00', '#B54708', '🔥 ¡Están a un paso! ' + pro.length + ' venta' + s(pro.length) + ' por vencer',
+    quienV[0] + ' <b>' + pro.length + ' venta' + s(pro.length) + '</b> que vence' + (pro.length === 1 ? '' : 'n') + ' pronto (la más cercana: <b>' + aviEsc_(fmtPlazo_(pro[0].lim)) + '</b>). Sube las subsanaciones por el <a href="' + aviEsc_(c.portal) + '">portal</a> <b>antes de la fecha</b> y ' + aviso.replace('$', s(pro.length)) + '. ¡Con un pequeño esfuerzo hoy, quedan listas! 🚀');
+  if (!h && l.length) h = caja('#E9F7EE', '#1E8E3E', '#1E7B34', '🌟 ¡Vas muy bien! Todo está dentro del plazo',
+    'Las observaciones pendientes todavía están a tiempo. Subsánalas con anticipación desde el <a href="' + aviEsc_(c.portal) + '">portal</a> y avísanos por correo y/o WhatsApp cuando estén listas. ¡Sigamos así! 👏');
+  return h;
+}
+const resMotivaTxt_ = (ob) => { const l = ob.filter(x => x.pend.length && x.lim), v = l.filter(x => x.dias < 0).length, p = l.filter(x => x.dias >= 0 && x.dias <= 2).length;
+  return (v ? '⏰ ' + v + ' venta(s) con plazo VENCIDO: subsánalas lo antes posible vía portal y avisa por correo y/o WhatsApp.\n' : '') + (p ? '🔥 ' + p + ' venta(s) por vencer: súbelas por el portal antes de la fecha.\n' : '') + (!v && !p && l.length ? '🌟 Todo está dentro del plazo: subsana con anticipación.\n' : ''); };
 
 /* ---------- envío (tarea diaria) ---------- */
 const RES_TOCA = (f, ahora) => f === 'DIARIO' || (f === 'LUNES' && Utilities.formatDate(ahora, 'America/Lima', 'u') === '1');
