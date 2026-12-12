@@ -12,7 +12,7 @@
 const HOJA_AVI = 'AVISOS_CORREO';
 const AVI_HDR = ['Fecha', 'Tipo', 'Vendedor', 'Para', 'Copia', 'Expedientes', 'Asunto', 'Resultado', 'Claves'];
 const AVI_DEF = { activo: false, hora: 8, d2: true, d1: true, d0: true, vencido: true, resumen: true, copiaJefe: true, devuelto: false, habilitado: false, espera: false, jefes: 'NO', jefesCopia: false,
-  pruebaAmbos: false, pruebaOtro: 'contratosycobranzas.mg@gmail.com',
+  pruebaAmbos: false, pruebaOtro: 'contratosycobranzas.mg@gmail.com', vendedores: 'NO', venCopia: false, gerencia: 'NO', gerCopia: false,
   copia: 'mvalles@grupomg.pe', portal: 'https://mg-contratosycobranzas.github.io/revision-expedientes/' };
 try {
   ['avisosConfig', 'avisosGuardar', 'avisosVista', 'avisosPrueba'].forEach(f => { if (API_PUBLICA.indexOf(f) < 0) API_PUBLICA.push(f); });
@@ -154,6 +154,7 @@ function avisosTick() {
   if (c.activo) aviArmar_(c, true);
   if (c.jefes !== 'NO') try { aviJefes_(c, true); } catch (e) { console.log('aviJefes_: ' + e.message); }
   if (c.espera) try { aviEspera_(c); } catch (e) { console.log('aviEspera_: ' + e.message); }
+  if (typeof resEnviar_ === 'function' && (c.vendedores !== 'NO' || c.gerencia !== 'NO')) try { resEnviar_(c, true); } catch (e) { console.log('resEnviar_: ' + e.message); }
 }
 
 /* ---------- avisos INMEDIATOS (salen en el momento; cada uno con su interruptor en el portal) ---------- */
@@ -221,18 +222,19 @@ function avisosGuardar(token, d) {
   const hora = Math.max(6, Math.min(20, Math.round(Number(d.hora) || 8))), copia = aviMails_(d.copia).join(', ');
   const c = { activo: !!d.activo, hora: hora, d2: !!d.d2, d1: !!d.d1, d0: !!d.d0, vencido: !!d.vencido, resumen: !!d.resumen, copiaJefe: !!d.copiaJefe, copia: copia, portal: String(d.portal || AVI_DEF.portal).trim(),
     devuelto: !!d.devuelto, habilitado: !!d.habilitado, espera: !!d.espera, jefes: ['DIARIO', 'LUNES'].indexOf(d.jefes) >= 0 ? d.jefes : 'NO', jefesCopia: !!d.jefesCopia,
-    pruebaAmbos: !!d.pruebaAmbos, pruebaOtro: aviMails_(d.pruebaOtro).join(', ') };
+    pruebaAmbos: !!d.pruebaAmbos, pruebaOtro: aviMails_(d.pruebaOtro).join(', '),
+    vendedores: ['DIARIO', 'LUNES'].indexOf(d.vendedores) >= 0 ? d.vendedores : 'NO', venCopia: !!d.venCopia, gerencia: ['DIARIO', 'LUNES'].indexOf(d.gerencia) >= 0 ? d.gerencia : 'NO', gerCopia: !!d.gerCopia };
   if (!/^https:\/\//.test(c.portal)) c.portal = AVI_DEF.portal;
   PropertiesService.getScriptProperties().setProperty('AVISOS_CFG', JSON.stringify(c));
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'avisosTick').forEach(t => ScriptApp.deleteTrigger(t));
-  if (c.activo || c.espera || c.jefes !== 'NO') ScriptApp.newTrigger('avisosTick').timeBased().everyDays(1).atHour(hora).inTimezone('America/Lima').create();
+  if (c.activo || c.espera || c.jefes !== 'NO' || c.vendedores !== 'NO' || c.gerencia !== 'NO') ScriptApp.newTrigger('avisosTick').timeBased().everyDays(1).atHour(hora).inTimezone('America/Lima').create();
   log_(u.nombre, 'AVISOS_CORREO', (c.activo ? 'activados ' + hora + ':00' : 'desactivados') + ' · copia ' + (copia || '—'));
   return avisosConfig(token);
 }
 /** Administración: qué correos saldrían hoy (sin enviar nada). */
 function avisosVista(token) {
   const u = sesion_(token); aviAdmin_(u);
-  const c = aviCfg_(), l = aviArmar_(c, false).concat(c.jefes !== 'NO' ? aviJefes_(c, false) : []);
+  const c = aviCfg_(), l = aviArmar_(c, false).concat(c.jefes !== 'NO' ? aviJefes_(c, false) : []).concat(typeof resEnviar_ === 'function' ? resEnviar_(c, false).map(e => Object.assign(e, { vendedor: e.nombre, sinCorreo: !e.para })) : []);
   return l.map(e => ({ tipo: e.tipo, vendedor: e.vendedor, para: e.para, cc: e.cc, sinCorreo: !!e.sinCorreo, asunto: e.asunto, exps: e.exps, html: e.html }));
 }
 /** Administración: envía UNA muestra solo a quien la pide (no cuenta como aviso enviado). */
@@ -242,6 +244,7 @@ function avisosPrueba(token, tipo, op) {
   const base = aviMails_(u.correo)[0] || aviMails_(cf.copia)[0]; if (!base) throw new Error('Tu usuario no tiene correo en Accesos.');
   // 📨 "Pruebas a ambos correos": además de tu correo de Accesos, a los correos extra (si está activado)
   const yo = [...new Set([base].concat(o.ambos ? aviMails_(o.otro) : []).map(x => x.toLowerCase()))].join(',');
+  if (tipo === 'VENDEDOR' || tipo === 'GERENCIA') return resPrueba_(tipo, yo);
   if (tipo === 'JEFES') { const r = aviJefes_(aviCfg_(), true, yo)[0]; if (!r) throw new Error('No hay jefes con ventas para resumir.'); if (!/^ENVIADO/.test(r.resultado)) throw new Error(r.resultado); return { para: yo, asunto: r.asunto }; }
   const e = aviArmar_(aviCfg_(), false)[0];
   if (!e) { MailApp.sendEmail({ to: yo, subject: '[PRUEBA] Avisos por correo · Cuadro de Revisiones', body: 'Los avisos funcionan. Hoy no hay expedientes que venzan en los próximos 2 días.', name: 'Contratos y Cobranzas MG' }); return { para: yo, asunto: '(sin expedientes por vencer hoy)' }; }
@@ -293,9 +296,9 @@ function aviJefes_(c, enviar, soloUno) {
     const html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1F2937;max-width:820px"><p>Hola ' + aviEsc_(aviCap_(String(j).split(' ')[0])) + ',</p><p>Este es el resumen de revisiones de tu equipo.</p>'
       + (ci.length ? aviTarjeta_(j, cierre, ci) : '')
       + (ob.length ? '<h3 style="margin:14px 0 6px">Ventas con observaciones (' + ob.length + ')</h3>' + Object.keys(porV).sort().map(v => '<p style="margin:10px 0 4px"><b>👤 ' + aviEsc_(v) + '</b> · ' + porV[v].length + '</p><table style="border-collapse:collapse;width:100%"><tr style="background:#0C1A3D;color:#fff"><th style="padding:6px;text-align:left">Venta</th><th style="padding:6px;text-align:left">Qué falta</th><th style="padding:6px;text-align:left">Plazo</th></tr>' + porV[v].map(fila).join('') + '</table>').join('') : '<p>🎉 Tu equipo no tiene observaciones pendientes.</p>')
-      + '<p>📎 Adjuntos: <b>Excel</b> con todas las ventas del cierre ' + aviEsc_(aviCap_(cierre)) + ' de tu equipo y una hoja con todo lo pendiente, y <b>PDF</b> con el detalle de las observaciones por vendedor.</p><p><a href="' + aviEsc_(c.portal) + '">Abrir el Cuadro de Revisiones</a></p><p style="color:#667;font-size:12px">Resumen automático de Contratos y Cobranzas · Grupo MG.</p></div>';
+      + '<p>📎 Adjuntos: <b>Excel</b> con todas las ventas de tu equipo (hojas Ventas, Observaciones pendientes y Resumen) y <b>PDF</b> con el detalle de las observaciones por vendedor.</p><p><a href="' + aviEsc_(c.portal) + '">Abrir el Cuadro de Revisiones</a></p><p style="color:#667;font-size:12px">Resumen automático de Contratos y Cobranzas · Grupo MG.</p></div>';
     out.push({ tipo: 'RESUMEN JEFE', vendedor: j, para: m[norm_(j)] || '', cc: fijos, sinCorreo: !m[norm_(j)], asunto: '📊 Revisiones de tu equipo · ' + aviCap_(j) + ' · ' + ob.filter(x => x.pend.length).length + ' con observaciones por subsanar',
-      html: html, texto: 'Resumen de revisiones de tu equipo (' + aviCap_(j) + '). ' + ob.length + ' ventas con observaciones. Excel y PDF adjuntos.\n' + c.portal, exps: ob.map(x => x.id), ci: ci, ob: ob, cierre: cierre });
+      html: html, texto: 'Resumen de revisiones de tu equipo (' + aviCap_(j) + '). ' + ob.length + ' ventas con observaciones. Excel y PDF adjuntos.\n' + c.portal, exps: ob.map(x => x.id), ci: ci, ob: ob, cierre: cierre, L: L });
   });
   if (!enviar) return out;
   const lista = soloUno ? out.slice(0, 1) : out, filas = [];
@@ -305,8 +308,7 @@ function aviJefes_(c, enviar, soloUno) {
       const para = soloUno || e.para || (e.cc.length ? e.cc.join(',') : '');
       if (!para) res = 'SIN CORREO';
       else {
-        const xls = aviXlsx_('Revisiones ' + aviCap_(e.vendedor) + ' - ' + aviCap_(e.cierre), [['Cierre ' + aviCap_(e.cierre), e.ci.map(aviXlsFila_)], ['Pendientes', e.ob.map(aviXlsFila_)]]);
-        const adj = [xls]; try { adj.push(aviPdf_(e)); } catch (z) {}   // si el PDF falla, igual sale el correo con el Excel
+        const adj = resAdjJefe_(e.vendedor, e.cierre, e.L, e.ci);   // Excel igual al del portal (todas las ventas del equipo) + PDF por vendedor
         MailApp.sendEmail({ to: para, cc: soloUno ? '' : (e.para ? e.cc : []).join(','), subject: (soloUno ? '[PRUEBA] ' : '') + e.asunto, htmlBody: (soloUno ? '<p style="background:#EEF1F7;padding:8px;font-family:Arial;font-size:13px">Prueba: este resumen saldría a <b>' + aviEsc_(e.para || '(sin correo)') + '</b>.</p>' : '') + e.html, body: e.texto, attachments: adj, name: 'Contratos y Cobranzas MG' });
       }
     } catch (err) { res = 'ERROR: ' + err.message; }
@@ -322,11 +324,11 @@ function aviConteo_(ci) {
   const ok = ci.filter(x => norm_(x.estado) === 'COMPLETO').length, mal = ci.filter(x => norm_(x.estado) !== 'COMPLETO' && (x.pend.length || norm_(x.estado) === 'OBSERVADO')).length;
   return { n: ci.length, ok: ok, mal: mal, rev: ci.length - ok - mal };
 }
-function aviTarjeta_(j, cierre, ci) {
+function aviTarjeta_(j, cierre, ci, tit) {
   const k = aviConteo_(ci), pc = k.n ? Math.round(k.ok / k.n * 100) : 0;
   const barra = '<table role="presentation" style="width:100%;border-collapse:collapse;margin:8px 0 10px"><tr>' + (pc ? '<td style="width:' + pc + '%;height:8px;background:#1E8E3E;border-radius:4px 0 0 4px;font-size:0">&nbsp;</td>' : '') + (pc < 100 ? '<td style="height:8px;background:#EEF1F6;border-radius:' + (pc ? '0 4px 4px 0' : '4px') + ';font-size:0">&nbsp;</td>' : '') + '</tr></table>';
   return '<table role="presentation" style="width:100%;max-width:760px;border-collapse:separate;border:1px solid #E3E7EE;border-radius:12px;margin:6px 0 14px"><tr><td style="padding:12px 16px">'
-    + '<table role="presentation" style="width:100%;border-collapse:collapse"><tr><td style="font-size:15px;font-weight:bold;color:#0C1A3D">👨‍💼 Equipo ' + aviEsc_(String(j).toUpperCase()) + '</td><td style="text-align:right;color:#667085;font-size:13px">' + aviEsc_(aviCap_(cierre)) + '</td></tr></table>'
+    + '<table role="presentation" style="width:100%;border-collapse:collapse"><tr><td style="font-size:15px;font-weight:bold;color:#0C1A3D">' + aviEsc_(tit || '👨‍💼 Equipo ' + String(j).toUpperCase()) + '</td><td style="text-align:right;color:#667085;font-size:13px">' + aviEsc_(aviCap_(cierre)) + '</td></tr></table>'
     + '<div style="margin-top:6px"><span style="font-size:26px;font-weight:bold;color:#0C1A3D">' + k.ok + '/' + k.n + '</span> <span style="color:#667085;font-size:15px;font-weight:bold">ventas completas</span></div>' + barra
     + '<div style="font-size:13px;font-weight:bold"><span style="color:#1E8E3E">🟢 ' + k.ok + ' completa' + (k.ok === 1 ? '' : 's') + '</span>' + (k.mal ? ' &nbsp; <span style="color:#B42318">🔴 ' + k.mal + ' por corregir</span>' : '') + (k.rev ? ' &nbsp; <span style="color:#B54708">🟡 ' + k.rev + ' en revisión</span>' : '') + '</div></td></tr></table>';
 }
