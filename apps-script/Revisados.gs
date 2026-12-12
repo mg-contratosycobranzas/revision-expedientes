@@ -120,7 +120,8 @@ function rvsCorreo_(cfgA, a, v, mes, xs, todas, completo) {
 /** Tarea cada 5 minutos. */
 function revisadosTick() {
   const c = rvsCfg_(); if (!c.activo) return;
-  const lock = LockService.getScriptLock(); if (!lock.tryLock(1000)) return;
+  // candado propio (no el general del motor, para no bloquear lo que se guarda desde el portal)
+  const cache = CacheService.getScriptCache(); if (cache.get('RVS_CORRE')) return; cache.put('RVS_CORRE', '1', 360);
   try {
     const t0 = Date.now(), ahora = new Date(), B = aviBase_(ahora), foto = rvsFotoLee_();
     if (!Object.keys(foto).length) { rvsFotoGuarda_(rvsDetecta_(c, B, {}, ahora, []).foto); return; }   // primera vez: solo la foto
@@ -132,14 +133,16 @@ function revisadosTick() {
         let para = e.para, cc = e.cc.filter(y => y !== para), res = 'ENVIADO';
         if (!para) { para = cc.join(','); cc = []; }
         if (!para) res = 'SIN CORREO';
-        else try { if (MailApp.getRemainingDailyQuota() < 1 + cc.length) res = 'SIN CUOTA (límite diario de Gmail)'; else MailApp.sendEmail({ to: para, cc: cc.join(','), subject: e.asunto, htmlBody: e.html, body: e.texto, attachments: e.adj(), name: 'Contratos y Cobranzas MG' }); }
+        else try { if (MailApp.getRemainingDailyQuota() < 1 + cc.length) break;   // sin cuota: se reintenta en la próxima vuelta, sin anotar nada
+          MailApp.sendEmail({ to: para, cc: cc.join(','), subject: e.asunto, htmlBody: e.html, body: e.texto, attachments: e.adj(), name: 'Contratos y Cobranzas MG' }); }
         catch (err) { res = 'ERROR: ' + err.message; }
         hoja.getRange(hoja.getLastRow() + 1, 1, 1, AVI_HDR.length).setValues([[new Date(), 'REVISION ' + e.area, e.nombre, para, cc.join(', '), e.exps.join(', '), e.asunto, res + (e.para ? '' : ' (vendedor sin correo: solo copias)'), '']]);
-        if (res === 'ENVIADO' || res === 'SIN CORREO') e.keys.forEach(k => { d.foto[k].desde = null; d.foto[k].primera = false; });
+        e.keys.forEach(   // enviado, sin correo o con error: queda anotado una sola vez y no se reintenta
+          k => { d.foto[k].desde = null; d.foto[k].primera = false; });
       }
     }
     rvsFotoGuarda_(d.foto);
-  } finally { lock.releaseLock(); }
+  } finally { cache.remove('RVS_CORRE'); }
 }
 
 /* ---------- portal (solo administración) ---------- */
