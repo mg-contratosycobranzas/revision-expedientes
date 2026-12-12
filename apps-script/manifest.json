@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.12-4",
-  "notas": "Resúmenes con Excel y PDF para vendedores, jefes y gerencia, con mensaje según urgencia",
+  "version": "2026.12.12-5",
+  "notas": "Alertas por correo al terminar cada etapa del calendario de revisiones",
   "archivos": [
     "Ruta",
     "Comisiones",
@@ -16,7 +16,8 @@
     "Paquete",
     "Registro",
     "Interno",
-    "Resumenes"
+    "Resumenes",
+    "Etapas"
   ],
   "sha256": {
     "Ruta": "da3a8e6a0cb2692ea12031e285aee5c4fc8447f8fa5d0b684dbe44d333df8ec6",
@@ -33,7 +34,8 @@
     "Paquete": "d8296c2fe12870df711d9a7884ea4f9dfe4c177481658bc96aca594b1d6a8239",
     "Registro": "d70375b0134b3bc2721d551c3d0058b5bc283e5e16887a8a845366eaaf840b44",
     "Interno": "a74bee0652045a113fc9c5c20b79580ff4ab330be674669d6736ebc25f17f2cc",
-    "Resumenes": "f3232b1a2fc6d98f83030734bc20acff459b3fd498a1fabed8e495afed5c4af5"
+    "Resumenes": "f3232b1a2fc6d98f83030734bc20acff459b3fd498a1fabed8e495afed5c4af5",
+    "Etapas": "84eae10a51a999dd5ebdea779f15896063cb7c9d3bb618052bc7691facc44387"
   },
-  "firma": "ba88db18e29ad07cd35469f9bfb554368f096f4812a2977d6ecfd1233d6cf8e5"
+  "firma": "71e0a0425b7a87c0c9833079f95ebac919ece8485c76fca6b3715cb5f1cd481e"
 }
