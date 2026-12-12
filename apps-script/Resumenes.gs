@@ -120,8 +120,9 @@ function resVendedores_(c, B, m) {
 /** Adjuntos del resumen de un jefe (lo usa aviJefes_): Excel con TODAS las ventas del equipo + PDF por vendedor. */
 function resAdjJefe_(j, cierre, L, ci) {
   const nom = aviCap_(j), arch = 'Equipo ' + nom + ' - ' + aviCap_(cierre), ob = L.filter(resConObs_), pv = resPorVen_(ob);
-  return [resExcel_(arch, 'Ventas del equipo ' + nom, L, [['Vendedor', 'vendedor'], ['Mes de cierre', 'mes'], ['Proyecto', 'proyecto']]),
-    resPdf_('Observaciones ' + arch, 'Observaciones pendientes · Equipo ' + String(j).toUpperCase(), [{ tarjeta: ci.length ? aviTarjeta_(j, cierre, ci) : '' }].concat(Object.keys(pv).sort().map(v => ({ h: '👤 ' + aviEsc_(v) + ' · ' + pv[v].length + ' venta' + (pv[v].length > 1 ? 's' : ''), ventas: pv[v] }))))];
+  const adj = [resExcel_(arch, 'Ventas del equipo ' + nom, L, [['Vendedor', 'vendedor'], ['Mes de cierre', 'mes'], ['Proyecto', 'proyecto']])];
+  try { adj.push(resPdf_('Observaciones ' + arch, 'Observaciones pendientes · Equipo ' + String(j).toUpperCase(), [{ tarjeta: ci.length ? aviTarjeta_(j, cierre, ci) : '' }].concat(Object.keys(pv).sort().map(v => ({ h: '👤 ' + aviEsc_(v) + ' · ' + pv[v].length + ' venta' + (pv[v].length > 1 ? 's' : ''), ventas: pv[v] }))))); } catch (z) {}   // si el PDF falla, el correo sale igual con el Excel
+  return adj;
 }
 /** 🏢 GERENCIA Y ASISTENTE COMERCIAL: todas las observaciones, por jefe y vendedor. Destinatarios: Accesos con rol GERENTE o ASISTENTE COMERCIAL, activos y con correo. */
 function resGerencia_(c, B) {
@@ -165,29 +166,31 @@ const resMotivaTxt_ = (ob) => { const l = ob.filter(x => x.pend.length && x.lim)
   return (v ? '⏰ ' + v + ' venta(s) con plazo VENCIDO: subsánalas lo antes posible vía portal y avisa por correo y/o WhatsApp.\n' : '') + (p ? '🔥 ' + p + ' venta(s) por vencer: súbelas por el portal antes de la fecha.\n' : '') + (!v && !p && l.length ? '🌟 Todo está dentro del plazo: subsana con anticipación.\n' : ''); };
 
 /* ---------- envío (tarea diaria) ---------- */
+/** Inicio de esta ejecución (Apps Script corta a los 6 minutos; antes de los resúmenes ya corrieron los avisos y los de jefes). */
+const RES_T0_ = Date.now();
 const RES_TOCA = (f, ahora) => f === 'DIARIO' || (f === 'LUNES' && Utilities.formatDate(ahora, 'America/Lima', 'u') === '1');
 /** Arma los resúmenes que tocan hoy; si enviar=true los envía (uno por persona y día; si se acaba el tiempo, sigue en 1 minuto). */
 function resEnviar_(c, enviar) {
-  const ahora = new Date(), t0 = Date.now(), dia = aviDia_(ahora), l = [];
+  const ahora = new Date(), dia = aviDia_(ahora), l = [];
   const vV = RES_TOCA(c.vendedores, ahora) || !enviar && c.vendedores !== 'NO', vG = RES_TOCA(c.gerencia, ahora) || !enviar && c.gerencia !== 'NO';
   if (!vV && !vG) return [];
   const B = aviBase_(ahora), m = aviCorreos_();
   if (vV) resVendedores_(c, B, m).forEach(e => l.push(e));
   if (vG) resGerencia_(c, B).forEach(e => l.push(e));
   if (!enviar) return l;
-  const hechos = aviHechos_(), filas = [];
+  const hechos = aviHechos_(), h = aviHoja_();
   for (let i = 0; i < l.length; i++) {
     const e = l[i], clave = 'RES|' + e.tipo + '|' + norm_(e.nombre) + '|' + dia; if (hechos[clave]) continue;
-    if (Date.now() - t0 > 270000) { try { ScriptApp.newTrigger('avisosSigue').timeBased().after(60000).create(); } catch (z) {} break; }
+    if (Date.now() - RES_T0_ > 270000) { try { ScriptApp.newTrigger('avisosSigue').timeBased().after(60000).create(); } catch (z) {} break; }
     let res = 'ENVIADO';
     if (!e.para) res = 'SIN CORREO';   // sin correo en Accesos: no se manda solo a la copia (serían demasiados correos)
     else try {
       if (MailApp.getRemainingDailyQuota() < 1 + e.cc.length) res = 'SIN CUOTA (límite diario de Gmail)';
       else MailApp.sendEmail({ to: e.para, cc: e.cc.filter(x => x !== e.para).join(','), subject: e.asunto, htmlBody: e.html, body: e.texto, attachments: e.adj(), name: 'Contratos y Cobranzas MG' });
     } catch (err) { res = 'ERROR: ' + err.message; }
-    filas.push([new Date(), e.tipo, e.nombre, e.para, e.cc.join(', '), e.exps.join(', '), e.asunto, res, clave]);
+    // se anota apenas sale: si la ejecución se corta, lo enviado queda registrado y no se repite
+    h.getRange(h.getLastRow() + 1, 1, 1, AVI_HDR.length).setValues([[new Date(), e.tipo, e.nombre, e.para, e.cc.join(', '), e.exps.join(', '), e.asunto, res, clave]]);
   }
-  if (filas.length) { const h = aviHoja_(); h.getRange(h.getLastRow() + 1, 1, filas.length, AVI_HDR.length).setValues(filas); }
   return l;
 }
 /** Continuación automática si el envío del día no terminó (la crea resEnviar_ y se borra sola). */
