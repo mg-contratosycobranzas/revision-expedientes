@@ -3,7 +3,7 @@
  * Cuando Contratos (tú o tus asistentes) guarda la revisión con un "Comentario para el vendedor", el portal llama a
  * comentarioAviso después de que se guardó en Google: el comentario sigue quedando en el portal como siempre y además
  * le llega al vendedor por correo, con copia a las copias del aviso de revisión (tú, asistentes, asistente comercial)
- * y a quien escribió. Incluye el estado actual de SBS y Cierre, lo que falta, el plazo y un mensaje motivador.
+ * y a quien escribió (y a su jefe de ventas si está activo «Copia al jefe de ventas» del aviso de revisión). Incluye el estado actual de SBS y Cierre, lo que falta, el plazo y un mensaje motivador.
  * Si el aviso de revisión (Revisados.gs) está activo, se marca esta venta como ya avisada para no duplicar el correo.
  */
 try { if (API_PUBLICA.indexOf('comentarioAviso') < 0) API_PUBLICA.push('comentarioAviso'); } catch (e) {}
@@ -15,7 +15,8 @@ function comentarioAviso(token, id, texto) {
   if (cache.get(k)) return { enviado: false, repetido: true }; cache.put(k, '1', 600);
   const ahora = new Date(), x = aviBase_(ahora).filter(y => y.id === id)[0]; if (!x) throw new Error('No encontré el expediente ' + id + '.');
   const c = aviCfg_(), m = aviCorreos_(), para = m[norm_(x.vendedor)] || '';
-  const copias = (typeof rvsCfg_ === 'function' ? aviMails_(rvsCfg_().cc) : aviMails_(c.copia)).concat(aviMails_(u.correo));
+  const rc = typeof rvsCfg_ === 'function' ? rvsCfg_() : null, jefe = rc && rc.jefe ? (m[norm_(x.jefe)] || '') : '';   // 👨‍💼 copia al jefe: mismo interruptor del aviso de revisión
+  const copias = (rc ? aviMails_(rc.cc) : aviMails_(c.copia)).concat(aviMails_(u.correo)).concat(jefe ? [jefe] : []);
   const cc = [...new Set(copias.map(y => y.toLowerCase()))].filter(y => y !== para.toLowerCase());
   const e = comCorreo_(c, x, texto, u.nombre, ahora);
   let to = para, cc2 = cc, res = 'ENVIADO';
