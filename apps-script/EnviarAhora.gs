@@ -41,7 +41,7 @@ function avisosEnviarAhora(token, que) {
     r.total = l.length; l.forEach(e => { const k = /^ENVIADO/.test(e.resultado) ? 'enviados' : e.resultado === 'SIN CORREO' ? 'sinCorreo' : 'errores'; r[k]++; });
   } else if (que === 'RECORDATORIOS') {
     const l = aviArmar_(Object.assign({}, c, { resumen: false }), true);   // el resumen de Contratos tiene su propio botón
-    r.total = l.length; r.enviados = l.length;
+    r.total = l.length; l.forEach(e => { const k = /^ENVIADO/.test(e.resultado || '') ? 'enviados' : e.resultado === 'SIN CORREO' ? 'sinCorreo' : 'errores'; r[k]++; });
   } else throw new Error('Envío no reconocido.');
   log_(u.nombre, 'AVISOS_ENVIAR_AHORA', que + ' · ' + r.enviados + ' enviados · ' + r.sinCorreo + ' sin correo · ' + r.yaHoy + ' ya enviados hoy' + (r.errores ? ' · ' + r.errores + ' errores' : ''));
   return r;

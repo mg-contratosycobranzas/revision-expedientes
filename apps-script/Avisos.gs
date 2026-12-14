@@ -166,6 +166,7 @@ function aviArmar_(c, enviar) {
       else if (MailApp.getRemainingDailyQuota() < 1 + e.cc.length) res = 'SIN CUOTA (límite diario de Gmail)';
       else MailApp.sendEmail(aviNR_(Object.assign({ to: e.para, cc: e.cc.join(','), subject: e.asunto, htmlBody: e.html, body: e.texto }, e.adj ? { attachments: e.adj() } : {})));
     } catch (err) { res = 'ERROR: ' + err.message; }
+    e.resultado = res;
     filas.push([new Date(), e.tipo, e.vendedor, e.para, e.cc.join(', '), e.exps.join(', '), e.asunto, res, e.claves.join(',')]);
   });
   if (filas.length) h.getRange(h.getLastRow() + 1, 1, filas.length, AVI_HDR.length).setValues(filas);
