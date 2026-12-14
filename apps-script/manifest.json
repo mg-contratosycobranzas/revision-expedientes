@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.14-1",
-  "notas": "Correos automáticos: remitente «No responder» y respuestas a la administración",
+  "version": "2026.12.14-2",
+  "notas": "Avisos por correo: lista de todos los usuarios activos sin correo",
   "archivos": [
     "Ruta",
     "Comisiones",
@@ -30,7 +30,7 @@
     "Tiempos": "d44e5a406e8a9ddc0ff208b1a31b9e402d58f67ea86a2f6f6a434ad8a2c2a9ae",
     "Files": "64a5ebfaabfc4d30c209013c48f2b304d3d3771811922335fd98e3768f6b2f0f",
     "Plantillas": "26652fa31aa7324599bb4a1f58977b2abe7dd772ed27630e3470d8d84dbf886f",
-    "Avisos": "046894caa93388104cb295f04ee7f23283f546a235d247581fbb82cc4a6956d7",
+    "Avisos": "dc39c05364fa529f1719d6bad29a66cba2162b0587fffd9b02b8982fae16bee1",
     "Rapido": "50c82e0b65202c37c3b42c892c9b190be2faa02cd19f8158df8405c474403607",
     "Paquete": "d8296c2fe12870df711d9a7884ea4f9dfe4c177481658bc96aca594b1d6a8239",
     "Registro": "d70375b0134b3bc2721d551c3d0058b5bc283e5e16887a8a845366eaaf840b44",
@@ -39,5 +39,5 @@
     "Etapas": "1353e4f7d93516a307d64cfdbf8018af2202ab46f319989d114d725463473404",
     "Revisados": "71649eead96eb4d0f32cdc017b52e51a01feb021061eec78f82f42d0e66fe0f7"
   },
-  "firma": "b0b1c8648be5de33aa6159b75696964bab8db3f65f966dff642f25865a0d627b"
+  "firma": "6db707d1b155183588392309e9ea65e2554bb479bd6a57fcad9706e0d65d6498"
 }
