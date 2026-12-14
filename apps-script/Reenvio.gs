@@ -2,7 +2,8 @@
  * 📥 REENVIARME LO DE HOY — solo administración, desde 📧 Avisos por correo.
  * Te manda a TI (tu correo de Accesos) una copia de los resúmenes que salieron hoy a vendedores, jefes y gerencia
  * (según la hoja AVISOS_CORREO), con su Excel y PDF. Para cuidar el límite diario de Gmail llegan agrupados:
- * hasta 5 personas por correo. Cada grupo se envía una sola vez por día; si se acaba el tiempo, vuelve a tocar el botón.
+ * hasta 5 personas por correo. Cada PERSONA se reenvía una sola vez por día: si más tarde salen más resúmenes y vuelves
+ * a tocar el botón, solo llegan las personas nuevas (nadie se repite ni se salta). Si se acaba el tiempo, vuelve a tocar el botón.
  * El contenido se arma de nuevo con los datos de este momento.
  */
 try { if (API_PUBLICA.indexOf('avisosReenviarHoy') < 0) API_PUBLICA.push('avisosReenviarHoy'); } catch (e) {}
@@ -27,13 +28,14 @@ function avisosReenviarHoy(token) {
   const ven = sel(resVendedores_(c, B, m), 'RESUMEN VENDEDOR', e => e.nombre).map(e => ({ nombre: e.nombre, para: hoy['RESUMEN VENDEDOR'][norm_(e.nombre)], e: e, adj: e.adj }));
   const jef = sel(aviJefes_(c, false), 'RESUMEN JEFE', e => e.vendedor).map(e => ({ nombre: e.vendedor, para: hoy['RESUMEN JEFE'][norm_(e.vendedor)], e: e, adj: () => resAdjJefe_(e.vendedor, e.cierre, e.L, e.ci) }));
   const ger = sel(resGerencia_(c, B), 'RESUMEN GERENCIA', e => e.nombre).map(e => ({ nombre: e.nombre, para: hoy['RESUMEN GERENCIA'][norm_(e.nombre)], e: e, adj: e.adj }));
-  [['👤 vendedores', 'VEN', ven], ['👨‍💼 jefes de ventas', 'JEF', jef], ['🏢 gerencia y asistente comercial', 'GER', ger]].forEach(([t, k, l]) => {
+  if (!ven.length && !jef.length && !ger.length) { r.nada = true; return r; }
+  const cla = (k, p) => 'REENVIO|' + k + '|' + norm_(p.nombre).replace(/,/g, ' ') + '|' + dia;   // una clave por persona y día
+  [['👤 vendedores', 'VEN', ven], ['👨‍💼 jefes de ventas', 'JEF', jef], ['🏢 gerencia y asistente comercial', 'GER', ger]].forEach(([t, k, l0]) => {
+    const l = l0.filter(p => { if (hechos[cla(k, p)]) { r.yaHoy++; return false; } return true; });   // las ya reenviadas hoy no se repiten
     for (let i = 0; i < l.length; i += 5) grupos.push({ t: t, k: k, n: Math.floor(i / 5) + 1, de: Math.ceil(l.length / 5), l: l.slice(i, i + 5) });
   });
-  if (!grupos.length) { r.nada = true; return r; }
   for (let g = 0; g < grupos.length; g++) {
-    const G = grupos[g], clave = 'REENVIO|' + G.k + '|' + G.n + '|' + dia;
-    if (hechos[clave]) { r.yaHoy++; continue; }
+    const G = grupos[g], clave = G.l.map(p => cla(G.k, p)).join(',');
     if (Date.now() - t0 > 200000) { r.faltan++; continue; }
     if (MailApp.getRemainingDailyQuota() < 1) throw new Error('Se acabó el límite diario de correos de Gmail. Intenta mañana.');
     const adj = []; G.l.forEach(p => { try { (p.adj() || []).forEach(a => adj.push(a)); } catch (z) {} });
