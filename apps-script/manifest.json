@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.14-8",
-  "notas": "Reenviarme lo enviado hoy: cada persona una sola vez por día",
+  "version": "2026.12.14-9",
+  "notas": "Comentario para el vendedor: copia a su jefe de ventas (interruptor del aviso de revisión)",
   "archivos": [
     "Ruta",
     "Comisiones",
@@ -43,9 +43,9 @@
     "Etapas": "1353e4f7d93516a307d64cfdbf8018af2202ab46f319989d114d725463473404",
     "Revisados": "71649eead96eb4d0f32cdc017b52e51a01feb021061eec78f82f42d0e66fe0f7",
     "ResumenContratos": "c6008f04ddc4ef84217b6f1d8e3a37d15891ead31c1756a83405ee537755b932",
-    "Comentarios": "8fd4c83a55dacd78eff3d69897a9d5cfa7f82d74f356fe09e55c073e426f01a9",
+    "Comentarios": "96c0931ff03ab919e6bb0d5915616d5be7ac84238d525fee1a3de3dbf77d4562",
     "EnviarAhora": "36209602da88c5da29add6cc06d059b844d03e2ea8d54e50ab9af1f4a9320152",
     "Reenvio": "717212bf36238f507371cd41ef022cdb20def7ba4144b1c086232a4df98f9fea"
   },
-  "firma": "2cf986cbeb21e6376b0c71ba21c3832b673fd95ccbb23c03e0d55295386513bd"
+  "firma": "83c74acbee0f774b9e1a781221ee7ad56637fbd66dcffbe18ea6eff2db6e2188"
 }
