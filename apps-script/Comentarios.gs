@@ -1,0 +1,70 @@
+/**
+ * 💬 COMENTARIO PARA EL VENDEDOR → CORREO
+ * Cuando Contratos (tú o tus asistentes) guarda la revisión con un "Comentario para el vendedor", el portal llama a
+ * comentarioAviso después de que se guardó en Google: el comentario sigue quedando en el portal como siempre y además
+ * le llega al vendedor por correo, con copia a las copias del aviso de revisión (tú, asistentes, asistente comercial)
+ * y a quien escribió. Incluye el estado actual de SBS y Cierre, lo que falta, el plazo y un mensaje motivador.
+ * Si el aviso de revisión (Revisados.gs) está activo, se marca esta venta como ya avisada para no duplicar el correo.
+ */
+try { if (API_PUBLICA.indexOf('comentarioAviso') < 0) API_PUBLICA.push('comentarioAviso'); } catch (e) {}
+
+function comentarioAviso(token, id, texto) {
+  const u = sesion_(token); puede_(u, 'revisar');
+  texto = String(texto || '').trim().slice(0, 2000); id = String(id || '').trim(); if (!texto || !id) return { enviado: false };
+  const cache = CacheService.getScriptCache(), k = 'COM|' + id + '|' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, texto));
+  if (cache.get(k)) return { enviado: false, repetido: true }; cache.put(k, '1', 600);
+  const ahora = new Date(), x = aviBase_(ahora).filter(y => y.id === id)[0]; if (!x) throw new Error('No encontré el expediente ' + id + '.');
+  const c = aviCfg_(), m = aviCorreos_(), para = m[norm_(x.vendedor)] || '';
+  const copias = (typeof rvsCfg_ === 'function' ? aviMails_(rvsCfg_().cc) : aviMails_(c.copia)).concat(aviMails_(u.correo));
+  const cc = [...new Set(copias.map(y => y.toLowerCase()))].filter(y => y !== para.toLowerCase());
+  const e = comCorreo_(c, x, texto, u.nombre, ahora);
+  let to = para, cc2 = cc, res = 'ENVIADO';
+  if (!to) { to = cc.join(','); cc2 = []; }
+  try { if (!to) res = 'SIN CORREO'; else if (MailApp.getRemainingDailyQuota() < 1 + cc2.length) res = 'SIN CUOTA (límite diario de Gmail)'; else MailApp.sendEmail(aviNR_({ to: to, cc: cc2.join(','), subject: e.asunto, htmlBody: e.html, body: e.texto })); }
+  catch (err) { res = 'ERROR: ' + err.message; }
+  try { aviHoja_().appendRow([new Date(), 'COMENTARIO', x.vendedor || '', to, cc2.join(', '), x.id, e.asunto, res + (para ? '' : ' (vendedor sin correo: solo copias)'), '']); } catch (z) {}
+  if (res === 'ENVIADO') comYaAvisado_(x);
+  return { enviado: res === 'ENVIADO', resultado: res, para: to };
+}
+
+/** Para que el aviso de revisión (cada 5 min) no mande otro correo por el mismo cambio. */
+function comYaAvisado_(x) {
+  try {
+    if (typeof rvsFotoLee_ !== 'function' || !rvsCfg_().activo) return;
+    const cache = CacheService.getScriptCache(); if (cache.get('RVS_CORRE')) return; cache.put('RVS_CORRE', '1', 60);
+    try {
+      const f = rvsFotoLee_(); if (!Object.keys(f).length) return;
+      ['CIERRE', 'SBS'].forEach(a => { const k = x.id + '|' + a; f[k] = { firma: rvsFirma_(x, a), est: rvsEst_(x, a), desde: null, primera: false, mes: x.mes }; });
+      rvsFotoGuarda_(f);
+    } finally { cache.remove('RVS_CORRE'); }
+  } catch (e) {}
+}
+
+function comCorreo_(c, x, texto, quien, ahora) {
+  const nom = aviCap_(String(x.vendedor || '').split(' ')[0]) || 'equipo', s = n => n === 1 ? '' : 's';
+  const estado = (t, est, area) => {
+    const e = norm_(est), p = x.pend.filter(q => q.area === area), r = x.rev.filter(q => q.area === area);
+    const col = e === 'APROBADO' ? '#067647' : e === 'OBSERVADO' ? '#B42318' : '#B54708', ico = e === 'APROBADO' ? '🟢' : e === 'OBSERVADO' ? '🔴' : '🟡';
+    return '<tr><td style="padding:8px 10px;border:1px solid #E4E7EC;width:110px;font-weight:bold;vertical-align:top">' + t + '</td><td style="padding:8px 10px;border:1px solid #E4E7EC;vertical-align:top"><b style="color:' + col + '">' + ico + ' ' + aviEsc_(aviCap_(est || 'Sin revisar')) + '</b>'
+      + (p.length ? '<ul style="margin:6px 0 0 18px;padding:0">' + p.map(q => '<li>' + aviEsc_(q.punto.replace(/^[-–•\s]+/, '')) + '</li>').join('') + '</ul>' : '')
+      + (r.length ? '<div style="color:#B54708;font-size:13px;margin-top:4px">🕓 ' + r.length + ' punto' + s(r.length) + ' en revisión de Contratos</div>' : '') + '</td></tr>';
+  };
+  const n = x.pend.length, lim = x.lim;
+  const motiva = n ? (x.dias != null && x.dias < 0 ? '⏰ <b>¡Aún se puede regularizar!</b> El plazo venció, pero subsánalo lo antes posible desde el portal y pide habilitación desde el expediente. ¡Cada venta subsanada te acerca a tu comisión! 💪'
+      : '💪 <b>¡Ya casi!</b> Subsana lo que falta desde el portal (marca los puntos y adjunta el sustento) y avísanos por correo y/o WhatsApp. ¡Mientras antes, mejor!')
+    : '🎉 <b>¡Tu venta está conforme!</b> Gracias por tu trabajo. ¡Sigue así!';
+  const cuando = Utilities.formatDate(ahora, 'America/Lima', 'dd/MM/yyyy HH:mm');
+  const html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1F2937;max-width:720px">'
+    + '<table role="presentation" style="width:100%;border-collapse:collapse"><tr><td style="background:#0B1B3F;color:#fff;border-radius:12px;padding:14px 18px;font-family:Arial,sans-serif"><div style="font-size:12px;opacity:.8">Contratos y Cobranzas · ' + aviEsc_(x.id) + '</div><div style="font-size:19px;font-weight:bold;margin-top:4px">💬 Tienes un mensaje sobre tu venta</div></td></tr></table>'
+    + '<p>Hola ' + aviEsc_(nom) + ',</p><p>Revisamos la venta de <b>' + aviEsc_(x.cliente) + '</b> (' + aviEsc_(aviSub_(x)) + ') y te dejamos este mensaje:</p>'
+    + '<table role="presentation" style="width:100%;border-collapse:collapse;margin:6px 0 12px"><tr><td style="background:#EEF4FF;border-left:5px solid #175CD3;border-radius:8px;padding:12px 14px;font-family:Arial,sans-serif;font-size:15px;line-height:1.45">' + aviEsc_(texto).replace(/\n/g, '<br>') + '<div style="color:#475467;font-size:12px;margin-top:8px">— ' + aviEsc_(quien) + ' · ' + cuando + '</div></td></tr></table>'
+    + '<p style="margin:12px 0 6px"><b>Así está tu venta ahora:</b></p><table style="border-collapse:collapse;width:100%">' + estado('SBS', x.sbs, 'SBS') + estado('Cierre', x.ctr, 'CIERRE') + '</table>'
+    + (lim && n ? '<p style="background:#EEF4FF;border-radius:8px;padding:10px 12px">⏰ <b>Plazo para subsanar:</b> ' + aviEsc_(fmtPlazo_(lim)) + '</p>' : '')
+    + '<p>' + motiva + '</p>'
+    + '<p><a href="' + aviEsc_(c.portal) + '" style="background:#0B1B3F;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block">Abrir el Cuadro de Revisiones</a></p>'
+    + '<p style="color:#667;font-size:12px">Aviso automático de Contratos y Cobranzas · Grupo MG.</p></div>';
+  const asunto = '💬 Mensaje de Contratos · ' + x.cliente + ' · ' + x.id + (n ? ' · ' + n + ' punto' + s(n) + ' por subsanar' : ' · ✅ conforme');
+  const textoPlano = 'Hola ' + nom + ',\n\nMensaje sobre ' + x.cliente + ' (' + aviSub_(x) + '):\n"' + texto + '"\n— ' + quien + ' · ' + cuando
+    + '\n\nSBS: ' + (x.sbs || 'Sin revisar') + '\nCierre: ' + (x.ctr || 'Sin revisar') + (n ? '\nFalta: ' + x.pend.map(q => q.area + ': ' + q.punto).join(' / ') : '') + (lim && n ? '\nPlazo: ' + fmtPlazo_(lim) : '') + '\n\n' + c.portal;
+  return { asunto: asunto, html: html, texto: textoPlano };
+}
