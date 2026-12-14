@@ -124,6 +124,7 @@ function aviCorreo_(ven, l, c, sinCorreo) {
 }
 /** resumen para la administración */
 function aviResumen_(D, c, ahora) {
+  if (typeof rcoArmar_ === 'function') return rcoArmar_(D, c, ahora);   // 📋 por equipo, con Excel y PDF (ResumenContratos.gs)
   const l = D.filter(x => x.dias >= -3 && x.dias <= 2).sort((a, b) => a.dias - b.dias || String(a.vendedor).localeCompare(b.vendedor)); if (!l.length) return null;
   const g = { v: l.filter(x => x.dias < 0), h: l.filter(x => x.dias === 0), p: l.filter(x => x.dias > 0) };
   const t = (tit, a, col) => a.length ? '<h3 style="color:' + col + ';margin:16px 0 6px">' + tit + ' · ' + a.length + '</h3><table style="border-collapse:collapse;width:100%">' + a.map(x => '<tr><td style="padding:6px;border:1px solid #D9DEE8"><b>' + aviEsc_(x.vendedor) + '</b><br><small>' + aviEsc_(x.jefe) + '</small></td><td style="padding:6px;border:1px solid #D9DEE8">' + aviEsc_(x.cliente) + '<br><small>' + aviEsc_(aviSub_(x)) + '</small></td><td style="padding:6px;border:1px solid #D9DEE8;white-space:nowrap">' + aviEsc_(fmtPlazo_(x.lim)) + '</td><td style="padding:6px;border:1px solid #D9DEE8">🔴 ' + x.pend.length + (x.rev.length ? ' · 🕓 ' + x.rev.length : '') + '</td></tr>').join('') + '</table>' : '';
@@ -143,7 +144,7 @@ function aviArmar_(c, enviar) {
   });
   if (c.resumen && fijos.length && !hechos['RESUMEN|' + aviDia_(ahora)]) {
     const r = aviResumen_(D, c, ahora);
-    if (r) envios.push({ tipo: 'RESUMEN', vendedor: '', para: fijos.join(','), cc: [], asunto: r.asunto, html: r.html, texto: r.texto, exps: r.exps, claves: ['RESUMEN|' + aviDia_(ahora)] });
+    if (r) envios.push({ tipo: 'RESUMEN', vendedor: '', para: fijos.join(','), cc: [], asunto: r.asunto, html: r.html, texto: r.texto, exps: r.exps, adj: r.adj, claves: ['RESUMEN|' + aviDia_(ahora)] });
   }
   if (!enviar) return envios;
   const h = aviHoja_(), filas = [];
@@ -152,7 +153,7 @@ function aviArmar_(c, enviar) {
     try {
       if (!e.para) res = 'SIN CORREO';
       else if (MailApp.getRemainingDailyQuota() < 1 + e.cc.length) res = 'SIN CUOTA (límite diario de Gmail)';
-      else MailApp.sendEmail(aviNR_({ to: e.para, cc: e.cc.join(','), subject: e.asunto, htmlBody: e.html, body: e.texto }));
+      else MailApp.sendEmail(aviNR_(Object.assign({ to: e.para, cc: e.cc.join(','), subject: e.asunto, htmlBody: e.html, body: e.texto }, e.adj ? { attachments: e.adj() } : {})));
     } catch (err) { res = 'ERROR: ' + err.message; }
     filas.push([new Date(), e.tipo, e.vendedor, e.para, e.cc.join(', '), e.exps.join(', '), e.asunto, res, e.claves.join(',')]);
   });
@@ -262,9 +263,12 @@ function avisosPrueba(token, tipo, op) {
   const yo = [...new Set([base].concat(o.ambos ? aviMails_(o.otro) : []).map(x => x.toLowerCase()))].join(',');
   if (tipo === 'VENDEDOR' || tipo === 'GERENCIA') return resPrueba_(tipo, yo);
   if (tipo === 'JEFES') { const r = aviJefes_(aviCfg_(), true, yo)[0]; if (!r) throw new Error('No hay jefes con ventas para resumir.'); if (!/^ENVIADO/.test(r.resultado)) throw new Error(r.resultado); return { para: yo, asunto: r.asunto }; }
+  if (tipo === 'CONTRATOS') { const cf2 = aviCfg_(), r = aviResumen_(aviDatos_(new Date()), cf2, new Date()); if (!r) throw new Error('Hoy no hay ventas con puntos por subsanar.');
+    MailApp.sendEmail(aviNR_(Object.assign({ to: yo, subject: '[PRUEBA] ' + r.asunto, htmlBody: '<p style="background:#EEF1F7;padding:8px;font-family:Arial;font-size:13px">Prueba: este resumen saldría a la copia fija <b>' + aviEsc_(aviMails_(cf2.copia).join(', ') || '(sin copia fija)') + '</b>.</p>' + r.html, body: r.texto }, r.adj ? { attachments: r.adj() } : {})));
+    return { para: yo, asunto: r.asunto }; }
   const e = aviArmar_(aviCfg_(), false)[0];
   if (!e) { MailApp.sendEmail(aviNR_({ to: yo, subject: '[PRUEBA] Avisos por correo · Cuadro de Revisiones', body: 'Los avisos funcionan. Hoy no hay expedientes que venzan en los próximos 2 días.' })); return { para: yo, asunto: '(sin expedientes por vencer hoy)' }; }
-  MailApp.sendEmail(aviNR_({ to: yo, subject: '[PRUEBA] ' + e.asunto, htmlBody: '<p style="background:#EEF1F7;padding:8px;font-family:Arial;font-size:13px">Prueba: este correo saldría a <b>' + aviEsc_(e.para || '(sin correo)') + '</b>' + (e.cc.length ? ' con copia a <b>' + aviEsc_(e.cc.join(', ')) + '</b>' : '') + '.</p>' + e.html, body: e.texto }));
+  MailApp.sendEmail(aviNR_(Object.assign({ to: yo, subject: '[PRUEBA] ' + e.asunto, htmlBody: '<p style="background:#EEF1F7;padding:8px;font-family:Arial;font-size:13px">Prueba: este correo saldría a <b>' + aviEsc_(e.para || '(sin correo)') + '</b>' + (e.cc.length ? ' con copia a <b>' + aviEsc_(e.cc.join(', ')) + '</b>' : '') + '.</p>' + e.html, body: e.texto }, e.adj ? { attachments: e.adj() } : {})));
   return { para: yo, asunto: e.asunto };
 }
 
