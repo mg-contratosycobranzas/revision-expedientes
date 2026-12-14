@@ -82,6 +82,6 @@ function intAlerta_(u, id, antes, ahora) {
       + '</table><div style="padding:10px 16px 14px"><a href="' + INT_PORTAL + '" style="background:#1F4FD1;color:#fff;text-decoration:none;padding:8px 14px;border-radius:6px;font-size:13px">Abrir el portal</a>'
       + '<p style="color:#8A93A6;font-size:11px;margin:12px 0 0">Solo Contratos y Cobranzas. No reenviar a Comercial.</p></div></div>';
     const texto = 'Nota INTERNO (no comercial) · SBS\n\nExpediente: ' + ref + '\nNota: ' + ahora + (antes ? '\nAntes: ' + antes : '') + '\nRegistró: ' + u.nombre + ' · ' + cuando + '\n\n' + INT_PORTAL + '\nSolo Contratos y Cobranzas. No reenviar a Comercial.';
-    MailApp.sendEmail({ to: INT_ALERTA.join(','), subject: asunto, htmlBody: html, body: texto, name: 'Contratos y Cobranzas MG' });
+    MailApp.sendEmail(aviNR_({ to: INT_ALERTA.join(','), subject: asunto, htmlBody: html, body: texto }));
   } catch (err) { try { log_('SISTEMA', 'SBS_INTERNO_CORREO_ERROR', id + ' · ' + err.message); } catch (z) {} }
 }

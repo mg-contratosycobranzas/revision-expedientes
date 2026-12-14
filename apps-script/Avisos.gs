@@ -46,6 +46,17 @@ function aviCfg_() {
 const aviMails_ = t => String(t || '').split(/[,;\s]+/).map(x => x.trim()).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
 const aviDia_ = d => Utilities.formatDate(d, 'America/Lima', 'yyyy-MM-dd');
 const aviEsc_ = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/* 📵 Todos los correos automáticos: remitente «· No responder», respuestas a la administración y aviso de no responder. */
+const AVI_NOMBRE = 'Contratos y Cobranzas MG · No responder';
+function aviContacto_() { try { return aviMails_(aviCfg_().copia)[0] || 'mvalles@grupomg.pe'; } catch (e) { return 'mvalles@grupomg.pe'; } }
+function aviNR_(o) {
+  const k = aviContacto_(), r = Object.assign({}, o, { name: AVI_NOMBRE, replyTo: k });
+  const caja = '<table role="presentation" style="width:100%;max-width:720px;border-collapse:collapse;margin-top:14px"><tr><td style="background:#F2F4F7;border:1px solid #E4E7EC;border-radius:8px;padding:10px 14px;font-family:Arial,sans-serif;font-size:13px;color:#344054">'
+    + '📵 <b>Por favor, no respondas este correo.</b> Es un envío automático y esta casilla no se revisa.<br>Si tienes dudas, escríbenos a <a href="mailto:' + aviEsc_(k) + '">' + aviEsc_(k) + '</a> o por WhatsApp.</td></tr></table>';
+  if (r.htmlBody) { const h = String(r.htmlBody), i = h.lastIndexOf('<p style="color:#667;font-size:12px">'); r.htmlBody = i >= 0 ? h.slice(0, i) + caja + h.slice(i) : h + caja; }
+  r.body = String(r.body || '') + '\n\n---\n📵 Por favor, no respondas este correo: es un envío automático. Si tienes dudas, escríbenos a ' + k + ' o por WhatsApp.';
+  return r;
+}
 function aviHoja_() {
   let h = ss_().getSheetByName(HOJA_AVI);
   if (!h) {
@@ -141,7 +152,7 @@ function aviArmar_(c, enviar) {
     try {
       if (!e.para) res = 'SIN CORREO';
       else if (MailApp.getRemainingDailyQuota() < 1 + e.cc.length) res = 'SIN CUOTA (límite diario de Gmail)';
-      else MailApp.sendEmail({ to: e.para, cc: e.cc.join(','), subject: e.asunto, htmlBody: e.html, body: e.texto, name: 'Contratos y Cobranzas MG' });
+      else MailApp.sendEmail(aviNR_({ to: e.para, cc: e.cc.join(','), subject: e.asunto, htmlBody: e.html, body: e.texto }));
     } catch (err) { res = 'ERROR: ' + err.message; }
     filas.push([new Date(), e.tipo, e.vendedor, e.para, e.cc.join(', '), e.exps.join(', '), e.asunto, res, e.claves.join(',')]);
   });
@@ -162,7 +173,7 @@ function aviMandar_(tipo, vendedor, para, cc, asunto, html, texto, exps, clave) 
   para = aviMails_(para).join(','); cc = [...new Set(aviMails_(cc.join(',')))].filter(m => para.split(',').indexOf(m) < 0);
   if (!para && cc.length) { para = cc.join(','); cc = []; }
   let res = 'ENVIADO';
-  try { if (!para) res = 'SIN CORREO'; else MailApp.sendEmail({ to: para, cc: cc.join(','), subject: asunto, htmlBody: html, body: texto, name: 'Contratos y Cobranzas MG' }); }
+  try { if (!para) res = 'SIN CORREO'; else MailApp.sendEmail(aviNR_({ to: para, cc: cc.join(','), subject: asunto, htmlBody: html, body: texto })); }
   catch (e) { res = 'ERROR: ' + e.message; }
   try { aviHoja_().appendRow([new Date(), tipo, vendedor || '', para, cc.join(', '), (exps || []).join(', '), asunto, res, clave || '']); } catch (e) {}
   return res;
@@ -247,8 +258,8 @@ function avisosPrueba(token, tipo, op) {
   if (tipo === 'VENDEDOR' || tipo === 'GERENCIA') return resPrueba_(tipo, yo);
   if (tipo === 'JEFES') { const r = aviJefes_(aviCfg_(), true, yo)[0]; if (!r) throw new Error('No hay jefes con ventas para resumir.'); if (!/^ENVIADO/.test(r.resultado)) throw new Error(r.resultado); return { para: yo, asunto: r.asunto }; }
   const e = aviArmar_(aviCfg_(), false)[0];
-  if (!e) { MailApp.sendEmail({ to: yo, subject: '[PRUEBA] Avisos por correo · Cuadro de Revisiones', body: 'Los avisos funcionan. Hoy no hay expedientes que venzan en los próximos 2 días.', name: 'Contratos y Cobranzas MG' }); return { para: yo, asunto: '(sin expedientes por vencer hoy)' }; }
-  MailApp.sendEmail({ to: yo, subject: '[PRUEBA] ' + e.asunto, htmlBody: '<p style="background:#EEF1F7;padding:8px;font-family:Arial;font-size:13px">Prueba: este correo saldría a <b>' + aviEsc_(e.para || '(sin correo)') + '</b>' + (e.cc.length ? ' con copia a <b>' + aviEsc_(e.cc.join(', ')) + '</b>' : '') + '.</p>' + e.html, body: e.texto, name: 'Contratos y Cobranzas MG' });
+  if (!e) { MailApp.sendEmail(aviNR_({ to: yo, subject: '[PRUEBA] Avisos por correo · Cuadro de Revisiones', body: 'Los avisos funcionan. Hoy no hay expedientes que venzan en los próximos 2 días.' })); return { para: yo, asunto: '(sin expedientes por vencer hoy)' }; }
+  MailApp.sendEmail(aviNR_({ to: yo, subject: '[PRUEBA] ' + e.asunto, htmlBody: '<p style="background:#EEF1F7;padding:8px;font-family:Arial;font-size:13px">Prueba: este correo saldría a <b>' + aviEsc_(e.para || '(sin correo)') + '</b>' + (e.cc.length ? ' con copia a <b>' + aviEsc_(e.cc.join(', ')) + '</b>' : '') + '.</p>' + e.html, body: e.texto }));
   return { para: yo, asunto: e.asunto };
 }
 
@@ -309,7 +320,7 @@ function aviJefes_(c, enviar, soloUno) {
       if (!para) res = 'SIN CORREO';
       else {
         const adj = resAdjJefe_(e.vendedor, e.cierre, e.L, e.ci);   // Excel igual al del portal (todas las ventas del equipo) + PDF por vendedor
-        MailApp.sendEmail({ to: para, cc: soloUno ? '' : (e.para ? e.cc : []).join(','), subject: (soloUno ? '[PRUEBA] ' : '') + e.asunto, htmlBody: (soloUno ? '<p style="background:#EEF1F7;padding:8px;font-family:Arial;font-size:13px">Prueba: este resumen saldría a <b>' + aviEsc_(e.para || '(sin correo)') + '</b>.</p>' : '') + e.html, body: e.texto, attachments: adj, name: 'Contratos y Cobranzas MG' });
+        MailApp.sendEmail(aviNR_({ to: para, cc: soloUno ? '' : (e.para ? e.cc : []).join(','), subject: (soloUno ? '[PRUEBA] ' : '') + e.asunto, htmlBody: (soloUno ? '<p style="background:#EEF1F7;padding:8px;font-family:Arial;font-size:13px">Prueba: este resumen saldría a <b>' + aviEsc_(e.para || '(sin correo)') + '</b>.</p>' : '') + e.html, body: e.texto, attachments: adj }));
       }
     } catch (err) { res = 'ERROR: ' + err.message; }
     if (!soloUno) filas.push([new Date(), e.tipo, e.vendedor, e.para, e.cc.join(', '), e.exps.join(', '), e.asunto, res, clave]);

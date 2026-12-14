@@ -134,7 +134,7 @@ function revisadosTick() {
         if (!para) { para = cc.join(','); cc = []; }
         if (!para) res = 'SIN CORREO';
         else try { if (MailApp.getRemainingDailyQuota() < 1 + cc.length) break;   // sin cuota: se reintenta en la próxima vuelta, sin anotar nada
-          MailApp.sendEmail({ to: para, cc: cc.join(','), subject: e.asunto, htmlBody: e.html, body: e.texto, attachments: e.adj(), name: 'Contratos y Cobranzas MG' }); }
+          MailApp.sendEmail(aviNR_({ to: para, cc: cc.join(','), subject: e.asunto, htmlBody: e.html, body: e.texto, attachments: e.adj() })); }
         catch (err) { res = 'ERROR: ' + err.message; }
         hoja.getRange(hoja.getLastRow() + 1, 1, 1, AVI_HDR.length).setValues([[new Date(), 'REVISION ' + e.area, e.nombre, para, cc.join(', '), e.exps.join(', '), e.asunto, res + (e.para ? '' : ' (vendedor sin correo: solo copias)'), '']]);
         e.keys.forEach(   // enviado, sin correo o con error: queda anotado una sola vez y no se reintenta
@@ -175,7 +175,7 @@ function revisadosPrueba(token, op) {
     const L = B.filter(x => aviMesK_(x.mes) === ci.k && RVS_OK.indexOf(rvsEst_(x, a)) >= 0), pv = resPorVen_(L);
     const v = Object.keys(pv).filter(k => pv[k].some(x => rvsEst_(x, a) === 'OBSERVADO')).sort((p, q) => pv[q].length - pv[p].length)[0] || Object.keys(pv)[0]; if (!v) return;
     const e = rvsArmar_(c, cf, pv[v].slice(0, 3).map(x => ({ k: x.id + '|' + a, area: a, x: x })), B, m)[0];
-    MailApp.sendEmail({ to: para, subject: '[PRUEBA] ' + e.asunto, htmlBody: '<p style="background:#EEF1F7;padding:8px;font-family:Arial;font-size:13px">Prueba: este aviso saldría a <b>' + aviEsc_(e.para || '(sin correo: ' + e.nombre + ' no tiene correo en Accesos; iría solo a las copias)') + '</b> con copia a <b>' + aviEsc_(e.cc.join(', ')) + '</b>.</p>' + e.html, body: e.texto, attachments: e.adj(), name: 'Contratos y Cobranzas MG' });
+    MailApp.sendEmail(aviNR_({ to: para, subject: '[PRUEBA] ' + e.asunto, htmlBody: '<p style="background:#EEF1F7;padding:8px;font-family:Arial;font-size:13px">Prueba: este aviso saldría a <b>' + aviEsc_(e.para || '(sin correo: ' + e.nombre + ' no tiene correo en Accesos; iría solo a las copias)') + '</b> con copia a <b>' + aviEsc_(e.cc.join(', ')) + '</b>.</p>' + e.html, body: e.texto, attachments: e.adj() }));
     env.push(a);
   });
   if (!env.length) throw new Error('No hay ventas revisadas en el último cierre para armar la prueba.');

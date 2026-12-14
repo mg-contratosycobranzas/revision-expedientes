@@ -186,7 +186,7 @@ function resEnviar_(c, enviar) {
     if (!e.para) res = 'SIN CORREO';   // sin correo en Accesos: no se manda solo a la copia (serían demasiados correos)
     else try {
       if (MailApp.getRemainingDailyQuota() < 1 + e.cc.length) res = 'SIN CUOTA (límite diario de Gmail)';
-      else MailApp.sendEmail({ to: e.para, cc: e.cc.filter(x => x !== e.para).join(','), subject: e.asunto, htmlBody: e.html, body: e.texto, attachments: e.adj(), name: 'Contratos y Cobranzas MG' });
+      else MailApp.sendEmail(aviNR_({ to: e.para, cc: e.cc.filter(x => x !== e.para).join(','), subject: e.asunto, htmlBody: e.html, body: e.texto, attachments: e.adj() }));
     } catch (err) { res = 'ERROR: ' + err.message; }
     // se anota apenas sale: si la ejecución se corta, lo enviado queda registrado y no se repite
     h.getRange(h.getLastRow() + 1, 1, 1, AVI_HDR.length).setValues([[new Date(), e.tipo, e.nombre, e.para, e.cc.join(', '), e.exps.join(', '), e.asunto, res, clave]]);
@@ -204,6 +204,6 @@ function resPrueba_(tipo, para) {
   const l = tipo === 'VENDEDOR' ? resVendedores_(c, B, aviCorreos_()).sort((a, b) => b.exps.length - a.exps.length) : resGerencia_(c, B), e = l[0];
   if (!e) throw new Error('No hay observaciones pendientes para armar la prueba.');
   const aviso = '<p style="background:#EEF1F7;padding:8px;font-family:Arial;font-size:13px">Prueba: este resumen saldría a <b>' + aviEsc_(e.para || '(sin correo: ' + e.nombre + ' no tiene correo en Accesos)') + '</b>' + (e.cc.length ? ' con copia a <b>' + aviEsc_(e.cc.join(', ')) + '</b>' : '') + (tipo === 'GERENCIA' && l.length > 1 ? ' (y a ' + aviEsc_(l.slice(1).map(x => x.nombre).join(', ')) + ')' : '') + '.</p>';
-  MailApp.sendEmail({ to: para, subject: '[PRUEBA] ' + e.asunto, htmlBody: aviso + e.html, body: e.texto, attachments: e.adj(), name: 'Contratos y Cobranzas MG' });
+  MailApp.sendEmail(aviNR_({ to: para, subject: '[PRUEBA] ' + e.asunto, htmlBody: aviso + e.html, body: e.texto, attachments: e.adj() }));
   return { para: para, asunto: e.asunto };
 }

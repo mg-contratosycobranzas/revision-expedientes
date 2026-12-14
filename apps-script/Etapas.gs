@@ -116,7 +116,7 @@ function etapasTick() {
       if (Date.now() - t0 > 270000) { corte = true; break; }   // la próxima hora sigue con los que faltan
       let res = 'ENVIADO';
       if (!x.para) res = 'SIN CORREO';
-      else try { if (MailApp.getRemainingDailyQuota() < x.para.split(',').length) res = 'SIN CUOTA (límite diario de Gmail)'; else MailApp.sendEmail({ to: x.para, subject: x.asunto, htmlBody: x.html, body: x.texto, attachments: x.adj(), name: 'Contratos y Cobranzas MG' }); }
+      else try { if (MailApp.getRemainingDailyQuota() < x.para.split(',').length) res = 'SIN CUOTA (límite diario de Gmail)'; else MailApp.sendEmail(aviNR_({ to: x.para, subject: x.asunto, htmlBody: x.html, body: x.texto, attachments: x.adj() })); }
       catch (err) { res = 'ERROR: ' + err.message; }
       hoja.getRange(hoja.getLastRow() + 1, 1, 1, AVI_HDR.length).setValues([[new Date(), 'ETAPA ' + e.cod + ' · ' + x.pub, x.nombre, x.para, '', x.exps.join(', '), x.asunto, res, res === 'ENVIADO' || res === 'SIN CORREO' ? clave : '']]);
       if (res === 'SIN CORREO') hechos[clave] = 1;
@@ -156,6 +156,6 @@ function etapasPrueba(token, cod, op) {
   if (!e) throw new Error('Todavía no terminó ninguna etapa' + (cod ? ' de ese tipo' : '') + ' en el calendario.');
   const l = etaArmar_(c, cf, cal, e, aviBase_(ahora)), mues = [];
   ['VEN', 'JEFE', 'GER', 'CON'].forEach(p => { const a = l.filter(x => x.pub === p).sort((x, y) => y.exps.length - x.exps.length)[0]; if (a) mues.push(a); });
-  mues.forEach(x => MailApp.sendEmail({ to: para, subject: '[PRUEBA] ' + x.asunto, htmlBody: '<p style="background:#EEF1F7;padding:8px;font-family:Arial;font-size:13px">Prueba (' + ({ VEN: 'vendedor', JEFE: 'jefe de ventas', GER: 'gerencia / asistente comercial', CON: 'Contratos' }[x.pub]) + '): este correo saldría a <b>' + aviEsc_(x.para || '(sin correo: ' + x.nombre + ' no tiene correo en Accesos)') + '</b>. En total esta etapa enviaría ' + l.length + ' correos.</p>' + x.html, body: x.texto, attachments: x.adj(), name: 'Contratos y Cobranzas MG' }));
+  mues.forEach(x => MailApp.sendEmail(aviNR_({ to: para, subject: '[PRUEBA] ' + x.asunto, htmlBody: '<p style="background:#EEF1F7;padding:8px;font-family:Arial;font-size:13px">Prueba (' + ({ VEN: 'vendedor', JEFE: 'jefe de ventas', GER: 'gerencia / asistente comercial', CON: 'Contratos' }[x.pub]) + '): este correo saldría a <b>' + aviEsc_(x.para || '(sin correo: ' + x.nombre + ' no tiene correo en Accesos)') + '</b>. En total esta etapa enviaría ' + l.length + ' correos.</p>' + x.html, body: x.texto, attachments: x.adj() })));
   return { para: para, etapa: ETA_INFO[e.cod].n + ' · ' + aviCap_(e.cierre), enviados: mues.length, total: l.length };
 }
