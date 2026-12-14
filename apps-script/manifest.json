@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.14-3",
-  "notas": "Resumen diario para Contratos por equipo de ventas con Excel y PDF",
+  "version": "2026.12.14-4",
+  "notas": "Comentario para el vendedor: también por correo con copia a Contratos",
   "archivos": [
     "Ruta",
     "Comisiones",
@@ -19,7 +19,8 @@
     "Resumenes",
     "Etapas",
     "Revisados",
-    "ResumenContratos"
+    "ResumenContratos",
+    "Comentarios"
   ],
   "sha256": {
     "Ruta": "da3a8e6a0cb2692ea12031e285aee5c4fc8447f8fa5d0b684dbe44d333df8ec6",
@@ -39,7 +40,8 @@
     "Resumenes": "1dafa765dd1b26f59a8f05f2c1462962ddba7ed0dc6fa213f2b6acd93d6f9f9e",
     "Etapas": "1353e4f7d93516a307d64cfdbf8018af2202ab46f319989d114d725463473404",
     "Revisados": "71649eead96eb4d0f32cdc017b52e51a01feb021061eec78f82f42d0e66fe0f7",
-    "ResumenContratos": "c6008f04ddc4ef84217b6f1d8e3a37d15891ead31c1756a83405ee537755b932"
+    "ResumenContratos": "c6008f04ddc4ef84217b6f1d8e3a37d15891ead31c1756a83405ee537755b932",
+    "Comentarios": "8fd4c83a55dacd78eff3d69897a9d5cfa7f82d74f356fe09e55c073e426f01a9"
   },
-  "firma": "3eca1827ebfbc0336ce6aa2167a87bece9708e69203b79ac3879d73acfca8646"
+  "firma": "94c01bd2bc4e79ef76755b2e2fe67b88eed1aeea392b384ab73a003155163943"
 }
