@@ -219,9 +219,14 @@ function aviEspera_(c) {
 function avisosConfig(token) {
   const u = sesion_(token); aviAdmin_(u);
   const c = aviCfg_(), tarea = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'avisosTick'), mails = aviCorreos_();
-  const D = aviDatos_(new Date()), nombres = [...new Set(D.map(x => x.vendedor).concat(c.jefes !== 'NO' ? D.map(x => x.jefe) : []).filter(v => v && !mails[norm_(v)]))].sort();
-  const ha = ss_().getSheetByName(HOJA_ACCESO), na = ha.getLastRow(), acc = na >= 2 ? ha.getRange(2, 1, na - 1, 4).getValues() : [];
-  const sin = nombres.map(v => { const i = acc.findIndex(r => norm_(r[0]) === norm_(v) || norm_(r[3]) === norm_(v)); return { nombre: v, fila: i < 0 ? null : i + 2, usuario: i < 0 ? '' : String(acc[i][0]), rol: i < 0 ? '' : norm_(acc[i][2]) }; });
+  const D = aviDatos_(new Date()), nombres = [...new Set(D.map(x => x.vendedor).concat(c.jefes !== 'NO' ? D.map(x => x.jefe) : []).filter(v => v && !mails[norm_(v)]))].sort(), hoy = {}; nombres.forEach(v => hoy[norm_(v)] = 1);
+  const ha = ss_().getSheetByName(HOJA_ACCESO), na = ha.getLastRow(), acc = na >= 2 ? ha.getRange(2, 1, na - 1, 6).getValues() : [];
+  const sin = nombres.map(v => { const i = acc.findIndex(r => norm_(r[0]) === norm_(v) || norm_(r[3]) === norm_(v)); return { nombre: v, fila: i < 0 ? null : i + 2, usuario: i < 0 ? '' : String(acc[i][0]), rol: i < 0 ? '' : norm_(acc[i][2]), hoy: true }; });
+  // además: TODOS los usuarios activos de Accesos sin correo (jefes, gerentes, asistentes…), aunque hoy no tengan avisos
+  acc.forEach((r, i) => { if (!String(r[0]).trim() || norm_(r[5]) !== 'SI' || aviMails_(r[1]).length || sin.some(o => o.fila === i + 2)) return;
+    sin.push({ nombre: txt_(r[0]), fila: i + 2, usuario: String(r[0]), rol: norm_(r[2]), hoy: !!(hoy[norm_(r[0])] || hoy[norm_(r[3])]) }); });
+  const RO = ['JEFE', 'GERENTE', 'ASISTENTE COMERCIAL', 'ASISTENTE', 'CUMPLIMIENTO', 'ADMIN'], ro = o => { const k = RO.indexOf(o.rol); return k < 0 ? 9 : k; };
+  sin.sort((a, b) => (b.hoy - a.hoy) || (ro(a) - ro(b)) || String(a.nombre).localeCompare(String(b.nombre), 'es'));
   const h = ss_().getSheetByName(HOJA_AVI), n = h ? h.getLastRow() : 0, k = Math.min(Math.max(n - 1, 0), 20);
   const ult = k ? h.getRange(n - k + 1, 1, k, 8).getValues().reverse().map(r => ({ fecha: r[0] instanceof Date ? Utilities.formatDate(r[0], 'America/Lima', 'dd/MM/yyyy HH:mm') : txt_(r[0]), tipo: txt_(r[1]), vendedor: txt_(r[2]), para: txt_(r[3]), asunto: txt_(r[6]), resultado: txt_(r[7]) })) : [];
   let cuota = null; try { cuota = MailApp.getRemainingDailyQuota(); } catch (e) {}
