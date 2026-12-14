@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.14-7",
-  "notas": "Avisos por correo: botón Reenviarme lo enviado hoy (copias con Excel y PDF)",
+  "version": "2026.12.14-8",
+  "notas": "Reenviarme lo enviado hoy: cada persona una sola vez por día",
   "archivos": [
     "Ruta",
     "Comisiones",
@@ -45,7 +45,7 @@
     "ResumenContratos": "c6008f04ddc4ef84217b6f1d8e3a37d15891ead31c1756a83405ee537755b932",
     "Comentarios": "8fd4c83a55dacd78eff3d69897a9d5cfa7f82d74f356fe09e55c073e426f01a9",
     "EnviarAhora": "36209602da88c5da29add6cc06d059b844d03e2ea8d54e50ab9af1f4a9320152",
-    "Reenvio": "c7b55aa6f2753d73dd3f1f1c7e96c863a2bcd4852cbbe63a57e0593fee951b0b"
+    "Reenvio": "717212bf36238f507371cd41ef022cdb20def7ba4144b1c086232a4df98f9fea"
   },
-  "firma": "6cc924dc69f3e21d2b443f1aeb55aff1eee701731b3425b4589c76fb6ad78cc9"
+  "firma": "2cf986cbeb21e6376b0c71ba21c3832b673fd95ccbb23c03e0d55295386513bd"
 }
