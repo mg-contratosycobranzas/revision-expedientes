@@ -49,11 +49,22 @@ const aviEsc_ = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': 
 /* 📵 Todos los correos automáticos: remitente «· No responder», respuestas a la administración y aviso de no responder. */
 const AVI_NOMBRE = 'Contratos y Cobranzas MG · No responder';
 function aviContacto_() { try { return aviMails_(aviCfg_().copia)[0] || 'mvalles@grupomg.pe'; } catch (e) { return 'mvalles@grupomg.pe'; } }
+/** Frases que prometen el PDF en los correos (Avisos, Resumenes, ResumenContratos, Etapas, Revisados). */
+const AVI_PDF_TXT = [[' y <b>PDF</b> con el detalle de las observaciones por vendedor.', '.'], [' y <b>PDF</b> por equipo, listo para revisar o compartir.', '.'],
+  [' y <b>PDF</b> con el detalle de cada observación.', '.'], [' y <b>PDF</b> con cada observación', ''], [' y el PDF de observaciones.', '.']];
+/** true si hay adjuntos y ninguno es PDF. */
+function aviSinPdf_(a) { if (!a || !a.length) return false; try { return !a.some(b => String(b.getContentType()) === 'application/pdf'); } catch (e) { return false; } }
 function aviNR_(o) {
   const k = aviContacto_(), r = Object.assign({}, o, { name: AVI_NOMBRE, replyTo: k });
   const caja = '<table role="presentation" style="width:100%;max-width:720px;border-collapse:collapse;margin-top:14px"><tr><td style="background:#F2F4F7;border:1px solid #E4E7EC;border-radius:8px;padding:10px 14px;font-family:Arial,sans-serif;font-size:13px;color:#344054">'
     + '📵 <b>Por favor, no respondas este correo.</b> Es un envío automático y esta casilla no se revisa.<br>Si tienes dudas, escríbenos a <a href="mailto:' + aviEsc_(k) + '">' + aviEsc_(k) + '</a> o por WhatsApp.</td></tr></table>';
-  if (r.htmlBody) { const h = String(r.htmlBody), i = h.lastIndexOf('<p style="color:#667;font-size:12px">'); r.htmlBody = i >= 0 ? h.slice(0, i) + caja + h.slice(i) : h + caja; }
+  let nota = '';   // 📎 si el correo dice que lleva PDF pero el PDF no se pudo generar: se quita la mención y se avisa
+  if (r.htmlBody && aviSinPdf_(r.attachments)) {
+    let h = String(r.htmlBody); const antes = h; AVI_PDF_TXT.forEach(p => { h = h.split(p[0]).join(p[1]); });
+    if (h !== antes) { r.htmlBody = h; nota = '<p style="color:#B54708;font-size:13px"><i>📎 Hoy no se pudo generar el PDF: el detalle de las observaciones está en el Excel adjunto.</i></p>';
+      r.body = String(r.body || '').split('Excel y PDF adjuntos.').join('Excel adjunto (hoy no se pudo generar el PDF).'); }
+  }
+  if (r.htmlBody) { const h = String(r.htmlBody), i = h.lastIndexOf('<p style="color:#667;font-size:12px">'); r.htmlBody = i >= 0 ? h.slice(0, i) + nota + caja + h.slice(i) : h + nota + caja; }
   r.body = String(r.body || '') + '\n\n---\n📵 Por favor, no respondas este correo: es un envío automático. Si tienes dudas, escríbenos a ' + k + ' o por WhatsApp.';
   return r;
 }

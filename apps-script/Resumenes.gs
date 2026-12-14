@@ -89,6 +89,8 @@ function resPdf_(nombre, titulo, bloques) {
     + '</body></html>';
   return Utilities.newBlob(html, 'text/html', 'obs.html').getAs('application/pdf').setName(nombre + '.pdf');
 }
+/** Excel + PDF; si el PDF falla, igual sale el correo con el Excel (aviNR_ ajusta el texto). */
+function resConPdf_(xls, pdf) { const r = [xls]; try { r.push(pdf()); } catch (z) {} return r; }
 const resPorVen_ = l => { const m = {}; l.forEach(x => (m[x.vendedor || '—'] = m[x.vendedor || '—'] || []).push(x)); return m; };
 const resNota_ = (que) => '<p>📎 Adjuntos: <b>Excel</b> con ' + que + ' (hojas Ventas, Observaciones pendientes y Resumen) y <b>PDF</b> con el detalle de cada observación.</p>';
 const resPie_ = c => '<p><a href="' + aviEsc_(c.portal) + '">Abrir el Cuadro de Revisiones</a></p><p style="color:#667;font-size:12px">Resumen automático de Contratos y Cobranzas · Grupo MG.</p></div>';
@@ -113,7 +115,7 @@ function resVendedores_(c, B, m) {
       + resNota_('todas tus ventas') + resPie_(c);
     out.push({ tipo: 'RESUMEN VENDEDOR', nombre: v, para: m[norm_(v)] || '', cc: fijos, asunto: '📌 Tus observaciones pendientes · ' + nom + ' · ' + np + ' venta' + (np === 1 ? '' : 's') + ' por subsanar',
       html: html, texto: 'Hola ' + nom + ', tienes ' + ob.length + ' ventas con observaciones. Excel y PDF adjuntos.\n' + resMotivaTxt_(ob) + c.portal, exps: ob.map(x => x.id),
-      adj: () => [resExcel_(arch, 'Ventas de ' + nom, L, [['Mes de cierre', 'mes'], ['Proyecto', 'proyecto']]), resPdf_(arch, 'Observaciones pendientes · ' + nom, [{ tarjeta: cc.length ? aviTarjeta_(v, ci.mes, cc, '👤 ' + String(v).toUpperCase()) : '', ventas: ob }])] });
+      adj: () => resConPdf_(resExcel_(arch, 'Ventas de ' + nom, L, [['Mes de cierre', 'mes'], ['Proyecto', 'proyecto']]), () => resPdf_(arch, 'Observaciones pendientes · ' + nom, [{ tarjeta: cc.length ? aviTarjeta_(v, ci.mes, cc, '👤 ' + String(v).toUpperCase()) : '', ventas: ob }])) });
   });
   return out;
 }
@@ -139,8 +141,8 @@ function resGerencia_(c, B) {
     + '<h3 style="margin:14px 0 6px">Observaciones por jefe y vendedor</h3>' + cuadro
     + resNota_('todas las ventas') + resPie_(c);
   const arch = 'Observaciones pendientes - ' + fecha;
-  const adj = () => [resExcel_('Revisiones de ventas - ' + fecha, 'Todas las ventas', B, [['Jefe de ventas', 'jefe'], ['Vendedor', 'vendedor'], ['Proyecto', 'proyecto'], ['Mes de cierre', 'mes']]),
-    resPdf_(arch, 'Observaciones pendientes · todas las ventas', [].concat.apply([], tarjetas.map(t => { const pv = resPorVen_(t.ob); return [{ h: '👨‍💼 Equipo ' + aviEsc_(String(t.j).toUpperCase()), nivel: 2, tarjeta: t.ci.length ? aviTarjeta_(t.j, ci.mes, t.ci) : '' }].concat(Object.keys(pv).sort().map(v => ({ h: '👤 ' + aviEsc_(v) + ' · ' + pv[v].length, ventas: pv[v] }))); })))];
+  const adj = () => resConPdf_(resExcel_('Revisiones de ventas - ' + fecha, 'Todas las ventas', B, [['Jefe de ventas', 'jefe'], ['Vendedor', 'vendedor'], ['Proyecto', 'proyecto'], ['Mes de cierre', 'mes']]),
+    () => resPdf_(arch, 'Observaciones pendientes · todas las ventas', [].concat.apply([], tarjetas.map(t => { const pv = resPorVen_(t.ob); return [{ h: '👨‍💼 Equipo ' + aviEsc_(String(t.j).toUpperCase()), nivel: 2, tarjeta: t.ci.length ? aviTarjeta_(t.j, ci.mes, t.ci) : '' }].concat(Object.keys(pv).sort().map(v => ({ h: '👤 ' + aviEsc_(v) + ' · ' + pv[v].length, ventas: pv[v] }))); }))));
   return (dest.length ? dest : [{ nombre: 'Gerencia', rol: 'GERENTE', correo: '' }]).map(d => ({ tipo: 'RESUMEN GERENCIA', nombre: d.nombre, rol: d.rol, para: d.correo, cc: fijos,
     asunto: '🏢 Observaciones pendientes de ventas · ' + np + ' por subsanar · ' + Utilities.formatDate(new Date(), 'America/Lima', 'dd/MM/yyyy'), html: html(d.nombre),
     texto: 'Resumen de observaciones pendientes: ' + ob.length + ' ventas. Excel y PDF adjuntos.\n' + resMotivaTxt_(ob) + c.portal, exps: ob.map(x => x.id), adj: adj }));
