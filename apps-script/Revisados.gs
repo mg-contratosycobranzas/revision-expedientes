@@ -46,6 +46,7 @@ const rvsFirma_ = (x, a) => rvsEst_(x, a) + '|' + norm_(a === 'SBS' ? x.obsSbs :
 function rvsPresenta_(cal, mes) { const e = cal.filter(y => y.cod === 'P' && aviMesK_(y.cierre) === aviMesK_(mes))[0]; return e ? e.fin : null; }
 
 /** Compara el estado actual con la foto; devuelve la foto nueva y las ventas listas para avisar. */
+let RVS_FEL_ = null; const rvsFel_ = () => RVS_FEL_ === null ? (RVS_FEL_ = typeof felCfg_ === 'function' && !!felCfg_().activo) : RVS_FEL_;
 function rvsDetecta_(c, B, foto, ahora, cal) {
   const nueva = {}, listas = [], espera = Math.max(1, Number(c.minutos) || 10) * 6e4;
   B.forEach(x => rvsAreas_(c).forEach(a => {
@@ -59,6 +60,8 @@ function rvsDetecta_(c, B, foto, ahora, cal) {
     f.mes = x.mes; nueva[k] = f;
     if (!f.desde || !rev || ahora - f.desde < espera) return;
     if (a === 'CIERRE' && f.primera && c.esperaP) { const p = rvsPresenta_(cal, x.mes); if (p && ahora < p) return; }
+    // 🎉 si la venta quedó COMPLETA y la felicitación automática está activa, la felicitación reemplaza este aviso
+    if (est === 'APROBADO' && norm_(x.estado) === 'COMPLETO' && rvsFel_()) { f.desde = null; f.primera = false; return; }
     listas.push({ k: k, area: a, x: x });
   }));
   return { foto: nueva, listas: listas };
