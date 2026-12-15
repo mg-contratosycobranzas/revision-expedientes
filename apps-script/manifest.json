@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.15-1",
-  "notas": "Files para validar: enlazar con el EXP que ya está en BASE MAESTRA",
+  "version": "2026.12.15-2",
+  "notas": "Comentario para el vendedor: emojis rápidos y adjuntar imagen en el correo",
   "archivos": [
     "Ruta",
     "Comisiones",
@@ -44,10 +44,10 @@
     "Etapas": "1353e4f7d93516a307d64cfdbf8018af2202ab46f319989d114d725463473404",
     "Revisados": "71649eead96eb4d0f32cdc017b52e51a01feb021061eec78f82f42d0e66fe0f7",
     "ResumenContratos": "c6008f04ddc4ef84217b6f1d8e3a37d15891ead31c1756a83405ee537755b932",
-    "Comentarios": "96c0931ff03ab919e6bb0d5915616d5be7ac84238d525fee1a3de3dbf77d4562",
+    "Comentarios": "b0003cc517a4bc407c916b055daa9ebbde9e1a57d36b35b0df45168e0f5047d6",
     "EnviarAhora": "36209602da88c5da29add6cc06d059b844d03e2ea8d54e50ab9af1f4a9320152",
     "Reenvio": "717212bf36238f507371cd41ef022cdb20def7ba4144b1c086232a4df98f9fea",
     "RutaEnlace": "f359c7e8393923e8f86347f86106fbc51ace2e012ffb8a1635ee059fd54c97fa"
   },
-  "firma": "b22a5b524cd0d0bd4a7da6f8d7c5f693a508119b4c5d07f5054627436d046114"
+  "firma": "90317f81d0562269c75f48bb4b0574c2c7c3dc5064aa8b7d16b63694824c300f"
 }
