@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.15-4",
-  "notas": "Comentario con adjuntos: el archivo rechazado se salta y el portal avisa",
+  "version": "2026.12.15-5",
+  "notas": "Felicitación automática al vendedor cuando la venta queda completa",
   "archivos": [
     "Ruta",
     "Comisiones",
@@ -23,7 +23,8 @@
     "Comentarios",
     "EnviarAhora",
     "Reenvio",
-    "RutaEnlace"
+    "RutaEnlace",
+    "Felicita"
   ],
   "sha256": {
     "Ruta": "da3a8e6a0cb2692ea12031e285aee5c4fc8447f8fa5d0b684dbe44d333df8ec6",
@@ -42,12 +43,13 @@
     "Interno": "306256cfa4837678b15fc2ed1bfeea103e614e2ccf11373d71d0a1c8f46d6701",
     "Resumenes": "5ffc96588942568278fec31dcad083178cb455fde84a3421a7b36f7d23a09298",
     "Etapas": "1353e4f7d93516a307d64cfdbf8018af2202ab46f319989d114d725463473404",
-    "Revisados": "71649eead96eb4d0f32cdc017b52e51a01feb021061eec78f82f42d0e66fe0f7",
+    "Revisados": "91e20d1621891477303a12b1793266c4087fc202110553637431ecea85a08f48",
     "ResumenContratos": "c6008f04ddc4ef84217b6f1d8e3a37d15891ead31c1756a83405ee537755b932",
     "Comentarios": "a7918731a1993bf23a86342bb0efcd1311481f520037cf08a0a583557cfdf88c",
     "EnviarAhora": "36209602da88c5da29add6cc06d059b844d03e2ea8d54e50ab9af1f4a9320152",
     "Reenvio": "717212bf36238f507371cd41ef022cdb20def7ba4144b1c086232a4df98f9fea",
-    "RutaEnlace": "f359c7e8393923e8f86347f86106fbc51ace2e012ffb8a1635ee059fd54c97fa"
+    "RutaEnlace": "f359c7e8393923e8f86347f86106fbc51ace2e012ffb8a1635ee059fd54c97fa",
+    "Felicita": "fa71314d9f5fa5fba4ad95fa92d530740635c536196004da7f72acd524888811"
   },
-  "firma": "e08632c8d1b96f4ea83979f13174d187174e7da79bd0aa63112634ef350577b0"
+  "firma": "2cfb44a43e124cb741c6ad04885abfb7ddf216f188b4c8d2670800e0a8ea9779"
 }
