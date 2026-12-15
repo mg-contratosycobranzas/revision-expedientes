@@ -15,25 +15,28 @@ const COM_TIPOS = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', web
   xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', csv: 'text/csv' };
 /** Adjuntos opcionales: uno { base64, mime, nombre } o una lista (hasta 5 archivos, 8 MB c/u y 15 MB en total).
  *  Van adjuntos al correo (la primera imagen también dentro del correo) y queda copia privada en Drive. */
-function comAdjuntos_(adj, id, ahora) {
+function comAdjuntos_(adj, id, ahora, malos) {   // malos: aquí se anotan los archivos rechazados (el correo sale igual con los demás)
+  malos = malos || [];
   const l = (Array.isArray(adj) ? adj : adj ? [adj] : []).filter(a => a && a.base64).slice(0, 5); if (!l.length) return [];
   let tot = 0; const sello = Utilities.formatDate(ahora, 'America/Lima', 'yyyy-MM-dd HHmm'), out = [];
-  l.forEach((a, k) => {
+  l.forEach((a, k) => { try {
     const ext = (String(a.nombre || '').match(/\.([a-z0-9]+)$/i) || [])[1], e = String(ext || '').toLowerCase(), mime = COM_TIPOS[e] || (/^image\//.test(String(a.mime)) ? String(a.mime) : '');
-    if (!mime) throw new Error('Tipo de archivo no permitido: ' + (a.nombre || 'archivo') + '. Usa imagen, PDF, Word o Excel.');
-    const b = Utilities.base64Decode(String(a.base64)); tot += b.length;
-    if (b.length > 8 * 1024 * 1024) throw new Error((a.nombre || 'El archivo') + ' pesa más de 8 MB.');
-    if (tot > 15 * 1024 * 1024) throw new Error('Los adjuntos pasan de 15 MB en total.');
+    if (!mime) throw new Error((a.nombre || 'archivo') + ': tipo no permitido (usa imagen, PDF, Word o Excel)');
+    const b = Utilities.base64Decode(String(a.base64));
+    if (b.length > 8 * 1024 * 1024) throw new Error((a.nombre || 'archivo') + ': pesa más de 8 MB');
+    if (tot + b.length > 15 * 1024 * 1024) throw new Error((a.nombre || 'archivo') + ': los adjuntos pasarían de 15 MB en total');
+    tot += b.length;
     const base = String(a.nombre || ('imagen.' + (mime.split('/')[1] === 'jpeg' ? 'jpg' : mime.split('/')[1]))).replace(/[\\/:*?"<>|]+/g, '_').slice(-80);
     out.push(Utilities.newBlob(b, mime, id + ' - ' + sello + (l.length > 1 ? ' (' + (k + 1) + ')' : '') + ' - ' + base));
-  });
+  } catch (err) { malos.push(err.message); } });
   try { const it = DriveApp.getFoldersByName(COM_CARPETA), f = it.hasNext() ? it.next() : DriveApp.createFolder(COM_CARPETA); out.forEach(b => f.createFile(b.copyBlob())); } catch (e) {}   // copia privada (solo la cuenta de Contratos)
   return out;
 }
 function comentarioAviso(token, id, texto, img) {
   const u = sesion_(token); puede_(u, 'revisar');
   texto = String(texto || '').trim().slice(0, 2000); id = String(id || '').trim(); const hayAdj = Array.isArray(img) ? img.some(a => a && a.base64) : !!(img && img.base64); if ((!texto && !hayAdj) || !id) return { enviado: false };
-  if (!texto) texto = '📎 Te enviamos un archivo sobre tu venta.';
+  texto = texto.replace(/\s*📎 \(enviado por correo: [^)]*\)$/, '');   // la nota del portal no va al correo: el correo lista los adjuntos que sí salieron
+  const sinTexto = !texto || /^📎 Te enviamos por correo: /.test(texto); if (sinTexto) texto = '📎 Te enviamos un archivo sobre tu venta.';
   const cache = CacheService.getScriptCache(), k = 'COM|' + id + '|' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, texto + (hayAdj ? '|' + JSON.stringify((Array.isArray(img) ? img : [img]).map(a => a && a.base64 ? String(a.base64).length : 0)) : '')));
   if (cache.get(k)) return { enviado: false, repetido: true }; cache.put(k, '1', 600);
   const ahora = new Date(), x = aviBase_(ahora).filter(y => y.id === id)[0]; if (!x) throw new Error('No encontré el expediente ' + id + '.');
@@ -41,14 +44,16 @@ function comentarioAviso(token, id, texto, img) {
   const rc = typeof rvsCfg_ === 'function' ? rvsCfg_() : null, jefe = rc && rc.jefe ? (m[norm_(x.jefe)] || '') : '';   // 👨‍💼 copia al jefe: mismo interruptor del aviso de revisión
   const copias = (rc ? aviMails_(rc.cc) : aviMails_(c.copia)).concat(aviMails_(u.correo)).concat(jefe ? [jefe] : []);
   const cc = [...new Set(copias.map(y => y.toLowerCase()))].filter(y => y !== para.toLowerCase());
-  const adjs = comAdjuntos_(img, id, ahora), foto = adjs.find(b => /^image\/(jpeg|png|gif|webp)$/.test(b.getContentType())), e = comCorreo_(c, x, texto, u.nombre, ahora, !!foto, adjs.map(b => b.getName().replace(/^.* - /, '')));
+  const malos = [], adjs = comAdjuntos_(img, id, ahora, malos);
+  if (sinTexto && !adjs.length) return { enviado: false, resultado: 'Ningún archivo se pudo adjuntar', rechazados: malos };   // solo había archivos y todos se rechazaron
+  const foto = adjs.find(b => /^image\/(jpeg|png|gif|webp)$/.test(b.getContentType())), e = comCorreo_(c, x, texto, u.nombre, ahora, !!foto, adjs.map(b => b.getName().replace(/^.* - /, '')));
   let to = para, cc2 = cc, res = 'ENVIADO';
   if (!to) { to = cc.join(','); cc2 = []; }
   try { if (!to) res = 'SIN CORREO'; else if (MailApp.getRemainingDailyQuota() < 1 + cc2.length) res = 'SIN CUOTA (límite diario de Gmail)'; else MailApp.sendEmail(aviNR_(Object.assign({ to: to, cc: cc2.join(','), subject: e.asunto, htmlBody: e.html, body: e.texto }, adjs.length ? Object.assign({ attachments: adjs }, foto ? { inlineImages: { comfoto: foto } } : {}) : {}))); }
   catch (err) { res = 'ERROR: ' + err.message; }
   try { aviHoja_().appendRow([new Date(), 'COMENTARIO', x.vendedor || '', to, cc2.join(', '), x.id, e.asunto, res + (para ? '' : ' (vendedor sin correo: solo copias)'), '']); } catch (z) {}
   if (res === 'ENVIADO') comYaAvisado_(x);
-  return { enviado: res === 'ENVIADO', resultado: res, para: to };
+  return { enviado: res === 'ENVIADO', resultado: res, para: to, rechazados: malos };
 }
 
 /** Para que el aviso de revisión (cada 5 min) no mande otro correo por el mismo cambio. */
