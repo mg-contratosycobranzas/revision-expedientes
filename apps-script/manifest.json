@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.14-9",
-  "notas": "Comentario para el vendedor: copia a su jefe de ventas (interruptor del aviso de revisión)",
+  "version": "2026.12.15-1",
+  "notas": "Files para validar: enlazar con el EXP que ya está en BASE MAESTRA",
   "archivos": [
     "Ruta",
     "Comisiones",
@@ -22,7 +22,8 @@
     "ResumenContratos",
     "Comentarios",
     "EnviarAhora",
-    "Reenvio"
+    "Reenvio",
+    "RutaEnlace"
   ],
   "sha256": {
     "Ruta": "da3a8e6a0cb2692ea12031e285aee5c4fc8447f8fa5d0b684dbe44d333df8ec6",
@@ -45,7 +46,8 @@
     "ResumenContratos": "c6008f04ddc4ef84217b6f1d8e3a37d15891ead31c1756a83405ee537755b932",
     "Comentarios": "96c0931ff03ab919e6bb0d5915616d5be7ac84238d525fee1a3de3dbf77d4562",
     "EnviarAhora": "36209602da88c5da29add6cc06d059b844d03e2ea8d54e50ab9af1f4a9320152",
-    "Reenvio": "717212bf36238f507371cd41ef022cdb20def7ba4144b1c086232a4df98f9fea"
+    "Reenvio": "717212bf36238f507371cd41ef022cdb20def7ba4144b1c086232a4df98f9fea",
+    "RutaEnlace": "f359c7e8393923e8f86347f86106fbc51ace2e012ffb8a1635ee059fd54c97fa"
   },
-  "firma": "83c74acbee0f774b9e1a781221ee7ad56637fbd66dcffbe18ea6eff2db6e2188"
+  "firma": "b22a5b524cd0d0bd4a7da6f8d7c5f693a508119b4c5d07f5054627436d046114"
 }
