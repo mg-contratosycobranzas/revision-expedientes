@@ -3,7 +3,7 @@
  * Cada 10 minutos mira CONTROL DE REVISIONES: si una venta pasó a COMPLETO, el vendedor recibe un correo de felicitación
  * (si completó varias a la vez, van juntas) con cómo va su cierre, cuánto le falta y cómo va su equipo frente a los demás.
  * Copia: su jefe de ventas (opcional) y las copias que se configuren. Las ventas que ya estaban completas al activarlo no se felicitan.
- * Lo que ya está felicitado se guarda en la propiedad FELICITA_HECHAS (lista de EXP). Configuración: FELICITA_CFG, desde el portal.
+ * Lo que ya está felicitado se guarda en la hoja oculta FELICITA_HECHAS (un EXP por fila, sin límite). Configuración: FELICITA_CFG, desde el portal.
  * Si está activa, el aviso de revisión (Revisados.gs) no manda además "aprobada" por la misma venta.
  */
 try {
@@ -13,8 +13,20 @@ try {
 
 const FEL_DEF = { activo: false, jefe: true, cc: 'mvalles@grupomg.pe, rmurga@grupomg.pe, msandoval@grupomg.pe, lrosales@grupomg.pe' };
 function felCfg_() { let c = {}; try { c = JSON.parse(PropertiesService.getScriptProperties().getProperty('FELICITA_CFG') || '{}'); } catch (e) {} return Object.assign({}, FEL_DEF, c); }
-function felHechas_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('FELICITA_HECHAS') || 'null'); } catch (e) { return null; } }
-function felGuardaHechas_(l) { PropertiesService.getScriptProperties().setProperty('FELICITA_HECHAS', JSON.stringify(l.slice(-1500))); }
+const FEL_HOJA = 'FELICITA_HECHAS';
+/** EXP ya felicitados (o que ya estaban completos al activar). null = todavía no se activó nunca (no existe la hoja). */
+function felHechas_() {
+  const h = ss_().getSheetByName(FEL_HOJA); if (!h) return null;
+  const n = h.getLastRow(); return n < 2 ? [] : h.getRange(2, 1, n - 1, 1).getValues().map(r => String(r[0]).trim()).filter(Boolean);
+}
+/** Guarda la lista completa (sin repetidos) en la hoja oculta: no tiene el límite de 9 KB de las propiedades. */
+function felGuardaHechas_(l) {
+  const ss = ss_(); let h = ss.getSheetByName(FEL_HOJA);
+  if (!h) { h = ss.insertSheet(FEL_HOJA); h.getRange(1, 1).setValue('EXP felicitado').setFontWeight('bold'); try { h.hideSheet(); } catch (e) {} }
+  const u = [...new Set(l.map(x => String(x).trim()).filter(Boolean))];
+  if (h.getLastRow() > 1) h.getRange(2, 1, h.getLastRow() - 1, 1).clearContent();
+  if (u.length) h.getRange(2, 1, u.length, 1).setValues(u.map(x => [x]));
+}
 const felCompletas_ = B => B.filter(x => norm_(x.estado) === 'COMPLETO').map(x => x.id);
 
 /** Cómo va cada equipo en un cierre: [{ jefe, ok, n, pc }] ordenado por % de completas. */
