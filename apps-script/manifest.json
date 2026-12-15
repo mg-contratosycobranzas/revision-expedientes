@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.15-3",
-  "notas": "Comentario para el vendedor: adjuntar imagen, PDF, Word o Excel",
+  "version": "2026.12.15-4",
+  "notas": "Comentario con adjuntos: el archivo rechazado se salta y el portal avisa",
   "archivos": [
     "Ruta",
     "Comisiones",
@@ -44,10 +44,10 @@
     "Etapas": "1353e4f7d93516a307d64cfdbf8018af2202ab46f319989d114d725463473404",
     "Revisados": "71649eead96eb4d0f32cdc017b52e51a01feb021061eec78f82f42d0e66fe0f7",
     "ResumenContratos": "c6008f04ddc4ef84217b6f1d8e3a37d15891ead31c1756a83405ee537755b932",
-    "Comentarios": "750f685e4559affab432118e45a8e73e2ecc4507a506504e8197bf5dbf2d0b00",
+    "Comentarios": "a7918731a1993bf23a86342bb0efcd1311481f520037cf08a0a583557cfdf88c",
     "EnviarAhora": "36209602da88c5da29add6cc06d059b844d03e2ea8d54e50ab9af1f4a9320152",
     "Reenvio": "717212bf36238f507371cd41ef022cdb20def7ba4144b1c086232a4df98f9fea",
     "RutaEnlace": "f359c7e8393923e8f86347f86106fbc51ace2e012ffb8a1635ee059fd54c97fa"
   },
-  "firma": "f3e5731e2895dd2b9e834dc0ce02e2aaf3a9e18f2041582f8edc21ce0ad998fb"
+  "firma": "e08632c8d1b96f4ea83979f13174d187174e7da79bd0aa63112634ef350577b0"
 }
