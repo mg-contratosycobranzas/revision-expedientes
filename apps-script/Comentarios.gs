@@ -8,20 +8,31 @@
  */
 try { if (API_PUBLICA.indexOf('comentarioAviso') < 0) API_PUBLICA.push('comentarioAviso'); } catch (e) {}
 
-function comentarioAviso(token, id, texto) {
+const COM_CARPETA = 'Comentarios a vendedores - imágenes';
+/** imagen opcional { base64, mime, nombre } (hasta ~4 MB): va adjunta y dentro del correo, y queda copia privada en Drive. */
+function comImagen_(img, id, ahora) {
+  if (!img || !img.base64) return null;
+  const mime = /^image\/(jpeg|png|webp|gif)$/.test(String(img.mime)) ? img.mime : 'image/jpeg', b = Utilities.base64Decode(String(img.base64));
+  if (b.length > 4 * 1024 * 1024) throw new Error('La imagen pesa demasiado (máx. 4 MB).');
+  const nom = id + ' - ' + Utilities.formatDate(ahora, 'America/Lima', 'yyyy-MM-dd HHmm') + '.' + (mime.split('/')[1] === 'jpeg' ? 'jpg' : mime.split('/')[1]), blob = Utilities.newBlob(b, mime, nom);
+  try { const it = DriveApp.getFoldersByName(COM_CARPETA), f = it.hasNext() ? it.next() : DriveApp.createFolder(COM_CARPETA); f.createFile(blob.copyBlob().setName(nom)); } catch (e) {}   // copia privada (solo la cuenta de Contratos)
+  return blob;
+}
+function comentarioAviso(token, id, texto, img) {
   const u = sesion_(token); puede_(u, 'revisar');
-  texto = String(texto || '').trim().slice(0, 2000); id = String(id || '').trim(); if (!texto || !id) return { enviado: false };
-  const cache = CacheService.getScriptCache(), k = 'COM|' + id + '|' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, texto));
+  texto = String(texto || '').trim().slice(0, 2000); id = String(id || '').trim(); if ((!texto && !(img && img.base64)) || !id) return { enviado: false };
+  if (!texto) texto = '📷 Te enviamos una imagen sobre tu venta.';
+  const cache = CacheService.getScriptCache(), k = 'COM|' + id + '|' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, texto + (img && img.base64 ? '|' + String(img.base64).length : '')));
   if (cache.get(k)) return { enviado: false, repetido: true }; cache.put(k, '1', 600);
   const ahora = new Date(), x = aviBase_(ahora).filter(y => y.id === id)[0]; if (!x) throw new Error('No encontré el expediente ' + id + '.');
   const c = aviCfg_(), m = aviCorreos_(), para = m[norm_(x.vendedor)] || '';
   const rc = typeof rvsCfg_ === 'function' ? rvsCfg_() : null, jefe = rc && rc.jefe ? (m[norm_(x.jefe)] || '') : '';   // 👨‍💼 copia al jefe: mismo interruptor del aviso de revisión
   const copias = (rc ? aviMails_(rc.cc) : aviMails_(c.copia)).concat(aviMails_(u.correo)).concat(jefe ? [jefe] : []);
   const cc = [...new Set(copias.map(y => y.toLowerCase()))].filter(y => y !== para.toLowerCase());
-  const e = comCorreo_(c, x, texto, u.nombre, ahora);
+  const foto = comImagen_(img, id, ahora), e = comCorreo_(c, x, texto, u.nombre, ahora, !!foto);
   let to = para, cc2 = cc, res = 'ENVIADO';
   if (!to) { to = cc.join(','); cc2 = []; }
-  try { if (!to) res = 'SIN CORREO'; else if (MailApp.getRemainingDailyQuota() < 1 + cc2.length) res = 'SIN CUOTA (límite diario de Gmail)'; else MailApp.sendEmail(aviNR_({ to: to, cc: cc2.join(','), subject: e.asunto, htmlBody: e.html, body: e.texto })); }
+  try { if (!to) res = 'SIN CORREO'; else if (MailApp.getRemainingDailyQuota() < 1 + cc2.length) res = 'SIN CUOTA (límite diario de Gmail)'; else MailApp.sendEmail(aviNR_(Object.assign({ to: to, cc: cc2.join(','), subject: e.asunto, htmlBody: e.html, body: e.texto }, foto ? { attachments: [foto], inlineImages: { comfoto: foto } } : {}))); }
   catch (err) { res = 'ERROR: ' + err.message; }
   try { aviHoja_().appendRow([new Date(), 'COMENTARIO', x.vendedor || '', to, cc2.join(', '), x.id, e.asunto, res + (para ? '' : ' (vendedor sin correo: solo copias)'), '']); } catch (z) {}
   if (res === 'ENVIADO') comYaAvisado_(x);
@@ -41,7 +52,7 @@ function comYaAvisado_(x) {
   } catch (e) {}
 }
 
-function comCorreo_(c, x, texto, quien, ahora) {
+function comCorreo_(c, x, texto, quien, ahora, conFoto) {
   const nom = aviCap_(String(x.vendedor || '').split(' ')[0]) || 'equipo', s = n => n === 1 ? '' : 's';
   const estado = (t, est, area) => {
     const e = norm_(est), p = x.pend.filter(q => q.area === area), r = x.rev.filter(q => q.area === area);
@@ -58,7 +69,7 @@ function comCorreo_(c, x, texto, quien, ahora) {
   const html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1F2937;max-width:720px">'
     + '<table role="presentation" style="width:100%;border-collapse:collapse"><tr><td style="background:#0B1B3F;color:#fff;border-radius:12px;padding:14px 18px;font-family:Arial,sans-serif"><div style="font-size:12px;opacity:.8">Contratos y Cobranzas · ' + aviEsc_(x.id) + '</div><div style="font-size:19px;font-weight:bold;margin-top:4px">💬 Tienes un mensaje sobre tu venta</div></td></tr></table>'
     + '<p>Hola ' + aviEsc_(nom) + ',</p><p>Revisamos la venta de <b>' + aviEsc_(x.cliente) + '</b> (' + aviEsc_(aviSub_(x)) + ') y te dejamos este mensaje:</p>'
-    + '<table role="presentation" style="width:100%;border-collapse:collapse;margin:6px 0 12px"><tr><td style="background:#EEF4FF;border-left:5px solid #175CD3;border-radius:8px;padding:12px 14px;font-family:Arial,sans-serif;font-size:15px;line-height:1.45">' + aviEsc_(texto).replace(/\n/g, '<br>') + '<div style="color:#475467;font-size:12px;margin-top:8px">— ' + aviEsc_(quien) + ' · ' + cuando + '</div></td></tr></table>'
+    + '<table role="presentation" style="width:100%;border-collapse:collapse;margin:6px 0 12px"><tr><td style="background:#EEF4FF;border-left:5px solid #175CD3;border-radius:8px;padding:12px 14px;font-family:Arial,sans-serif;font-size:15px;line-height:1.45">' + aviEsc_(texto).replace(/\n/g, '<br>') + (conFoto ? '<div style="margin-top:10px"><img src="cid:comfoto" alt="Imagen adjunta" style="max-width:100%;border-radius:8px;border:1px solid #D0D5DD"><div style="color:#475467;font-size:12px">📎 La imagen también va adjunta.</div></div>' : '') + '<div style="color:#475467;font-size:12px;margin-top:8px">— ' + aviEsc_(quien) + ' · ' + cuando + '</div></td></tr></table>'
     + '<p style="margin:12px 0 6px"><b>Así está tu venta ahora:</b></p><table style="border-collapse:collapse;width:100%">' + estado('SBS', x.sbs, 'SBS') + estado('Cierre', x.ctr, 'CIERRE') + '</table>'
     + (lim && n ? '<p style="background:#EEF4FF;border-radius:8px;padding:10px 12px">⏰ <b>Plazo para subsanar:</b> ' + aviEsc_(fmtPlazo_(lim)) + '</p>' : '')
     + '<p>' + motiva + '</p>'
