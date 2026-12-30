@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.30-1",
-  "notas": "Ventas anuladas: lista con motivos, filtros y Excel; motivos rápidos al anular",
+  "version": "2026.12.30-2",
+  "notas": "Registro: la lista de VENDEDOR muestra a todos los vendedores vigentes de CATÁLOGOS",
   "archivos": [
     "Ruta",
     "Comisiones",
@@ -40,7 +40,7 @@
     "Avisos": "ac0c064fface6f3c6c9c8275fd286bea5560a9344088ccb4714dc7c47333df74",
     "Rapido": "50c82e0b65202c37c3b42c892c9b190be2faa02cd19f8158df8405c474403607",
     "Paquete": "d8296c2fe12870df711d9a7884ea4f9dfe4c177481658bc96aca594b1d6a8239",
-    "Registro": "d70375b0134b3bc2721d551c3d0058b5bc283e5e16887a8a845366eaaf840b44",
+    "Registro": "a03706178e4365a4f1eea51f1653a730a65716d603885e8be3bf71a2a21ee870",
     "Interno": "306256cfa4837678b15fc2ed1bfeea103e614e2ccf11373d71d0a1c8f46d6701",
     "Resumenes": "5ffc96588942568278fec31dcad083178cb455fde84a3421a7b36f7d23a09298",
     "Etapas": "1353e4f7d93516a307d64cfdbf8018af2202ab46f319989d114d725463473404",
@@ -53,5 +53,5 @@
     "Felicita": "fa71314d9f5fa5fba4ad95fa92d530740635c536196004da7f72acd524888811",
     "Anulados": "ebd27b4a12034cba6e59b1e233d0333cfbfa73be4e90f1698e7c0c7db3a718de"
   },
-  "firma": "eff7b6870802bcf0db5aac77d218d9fac0d95be60def9311000f42f3c3e73ab2"
+  "firma": "aefc6955e0c26155e571ae4f82730ec713209ea24d9d05520723e51f183a54dd"
 }
