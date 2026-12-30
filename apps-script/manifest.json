@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.15-5",
-  "notas": "Felicitación automática al vendedor cuando la venta queda completa",
+  "version": "2026.12.30-1",
+  "notas": "Ventas anuladas: lista con motivos, filtros y Excel; motivos rápidos al anular",
   "archivos": [
     "Ruta",
     "Comisiones",
@@ -24,7 +24,8 @@
     "EnviarAhora",
     "Reenvio",
     "RutaEnlace",
-    "Felicita"
+    "Felicita",
+    "Anulados"
   ],
   "sha256": {
     "Ruta": "da3a8e6a0cb2692ea12031e285aee5c4fc8447f8fa5d0b684dbe44d333df8ec6",
@@ -49,7 +50,8 @@
     "EnviarAhora": "36209602da88c5da29add6cc06d059b844d03e2ea8d54e50ab9af1f4a9320152",
     "Reenvio": "717212bf36238f507371cd41ef022cdb20def7ba4144b1c086232a4df98f9fea",
     "RutaEnlace": "f359c7e8393923e8f86347f86106fbc51ace2e012ffb8a1635ee059fd54c97fa",
-    "Felicita": "fa71314d9f5fa5fba4ad95fa92d530740635c536196004da7f72acd524888811"
+    "Felicita": "fa71314d9f5fa5fba4ad95fa92d530740635c536196004da7f72acd524888811",
+    "Anulados": "ebd27b4a12034cba6e59b1e233d0333cfbfa73be4e90f1698e7c0c7db3a718de"
   },
-  "firma": "2cfb44a43e124cb741c6ad04885abfb7ddf216f188b4c8d2670800e0a8ea9779"
+  "firma": "eff7b6870802bcf0db5aac77d218d9fac0d95be60def9311000f42f3c3e73ab2"
 }
