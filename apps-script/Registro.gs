@@ -32,7 +32,7 @@ function regFila_(token, id) {
 }
 /** Opciones de cada columna según la validación de datos de esa fila (se guardan 10 min). */
 function regOpciones_(bm, fila) {
-  const ck = 'regOpc_' + fila, c = CacheService.getScriptCache(), g = c.get(ck);
+  const ck = 'regOpc2_' + fila, c = CacheService.getScriptCache(), g = c.get(ck);
   if (g) try { return JSON.parse(g); } catch (e) {}
   const reglas = bm.getRange(fila, 3, 1, REG_COLS.length).getDataValidations()[0], out = {};
   reglas.forEach((r, k) => {
@@ -43,6 +43,13 @@ function regOpciones_(bm, fila) {
     else if (t === SpreadsheetApp.DataValidationCriteria.VALUE_IN_RANGE && v[0]) op = v[0].getDisplayValues().map(z => String(z[0]).trim());
     if (op) out[REG_COLS[k]] = op.filter((x, i, a) => x && a.indexOf(x) === i);
   });
+  // 👤 VENDEDOR: siempre todos los vendedores vigentes de CATÁLOGOS (tabla viva, fila 91 en adelante: vendedor | estado | jefe),
+  //    porque la lista del Sheet a veces llega vacía y el portal solo mostraba al vendedor actual.
+  try {
+    const ca = ss_().getSheetByName('CATÁLOGOS'), vv = ca ? ca.getRange(91, 6, 109, 2).getDisplayValues() : [];
+    const act = vv.filter(r => String(r[0]).trim() && !/^inactiv/i.test(String(r[1]).trim())).map(r => String(r[0]).trim());
+    if (act.length) out.W = act.filter((x, i, a) => a.indexOf(x) === i).sort((x, y) => x.localeCompare(y, 'es'));
+  } catch (e) {}
   try { c.put(ck, JSON.stringify(out), 600); } catch (e) {}
   return out;
 }
@@ -102,8 +109,8 @@ function registroGuardar(token, id, cambios) {
         nv = nv.replace(/\D/g, ''); if ([8, 9, 11].indexOf(nv.length) < 0) throw new Error('El DNI / CE / RUC debe tener 8, 9 u 11 dígitos.');
         escribir = /^0/.test(nv) ? "'" + nv : nv; if (antes.replace(/\D/g, '') === nv) return;
       } else {
+        if (antes === nv) return;   // sin cambio: no se valida contra la lista (p. ej. un vendedor que ya no está vigente)
         if (nv && opc[c] && opc[c].indexOf(nv) < 0) throw new Error('"' + nv + '" no está en la lista de ' + c + '.');
-        if (antes === nv) return;
       }
       plan.push({ cel: cel, escribir: escribir, txt: c + ': ' + (antes || '(vacío)') + ' → ' + (nv || '(vacío)') });
     });
